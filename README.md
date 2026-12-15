@@ -8,24 +8,23 @@ Returns Cockpit is a trustworthy portfolio-understanding tool. It records manual
 
 ## Current milestone
 
-The app runs in two modes. Without Supabase configuration it is a local demo workspace: transactions and the watchlist persist in browser local storage, and demo data is seeded when no saved ledger exists. With Supabase configured, users sign in with email and password, and their transactions and watchlist load from and save to a personal workspace.
+The app runs in two modes. Without Supabase configuration it is a local demo workspace: transactions and the watchlist persist in browser local storage, and demo data is seeded when no saved ledger exists. With Supabase configured, users sign in with email and password, and their transactions and watchlist load from and save to a personal workspace. Signed-in data is not kept in local storage, and the dashboard stays closed until the workspace loads.
 
 Transaction validation is visible and prevents recording a sale larger than the current holding, and activity supports confirmed deletion. There is intentionally no trading execution or recommendation engine.
 
-The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. Overview keeps the dashboard and educational insights; Portfolio focuses on holdings and allocation; Activity is the full transaction ledger; and Watchlist is an editable list of symbols, shown without prices. Transactions can be exported as versioned JSON and imported through a file picker. Imports are parsed and validated as a whole before replacing the ledger in the browser, with visible errors for invalid files.
+The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. Overview keeps the dashboard and educational insights; Portfolio focuses on holdings and allocation; Activity is the full transaction ledger; and Watchlist is an editable list of symbols, shown without prices. Transactions can be exported as versioned JSON and imported through a file picker. Imports are parsed and validated as a whole and the user confirms, before replacing the ledger. Invalid files are rejected with a visible error. When signed in, an import is saved to the workspace, and a failed import leaves the existing ledger in place.
 
 ## Next milestones
 
-- Resolve the known limitations below
 - Optional brokerage integrations for users who choose to connect one
 
 ## Known limitations
 
-- **Import while signed in:** importing a ledger updates only the browser copy. It is not saved to the workspace and is lost on the next load.
+- **Same-day order:** signed-in transactions are reloaded in date order only, so a buy and sell on the same day can come back in either order and change the calculated return.
 
 ## Supabase backend foundation
 
-The repository now includes a credentials-free Supabase foundation in `supabase/`. Migration `0001_initial_schema.sql` defines profiles, workspaces, workspace membership, transactions, watchlists, and watchlist items with UUID keys, timestamps, indexes, conservative constraints, and workspace-scoped Row Level Security. The app uses this schema when Supabase is configured and a user is signed in; otherwise it uses local storage only.
+The repository now includes a credentials-free Supabase foundation in `supabase/`. Migration `0001_initial_schema.sql` defines profiles, workspaces, workspace membership, transactions, watchlists, and watchlist items with UUID keys, timestamps, indexes, conservative constraints, and workspace-scoped Row Level Security. Migration `0002_fix_workspace_policy_recursion.sql` removes a circular policy check that stops signed-in workspaces from loading, so apply both. The app uses this schema when Supabase is configured and a user is signed in; otherwise it uses local storage only.
 
 See [`supabase/README.md`](supabase/README.md) for Supabase CLI setup, migration commands, RLS assumptions, and secret-handling rules. The typed client foundation in `src/supabase.ts` and `src/auth.ts` reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; copy [`.env.example`](.env.example) to `.env.local` and provide only those browser-safe values when connecting a project. Missing values are supported: the client stays nullable, auth helpers return a clear configuration error, and the local demo mode remains active. Do not commit that local file or any service-role key.
 

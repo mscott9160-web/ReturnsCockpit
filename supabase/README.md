@@ -4,11 +4,11 @@ This directory contains the initial database foundation for Returns Cockpit. The
 
 ## Data-layer contract
 
-`src/workspaceData.ts` is the integration seam between the app and this schema. It uses the existing nullable Supabase client and authenticated user to find or create a personal workspace, load transactions, replace a validated transaction ledger, and load/save the default watchlist. It returns `{ data, error }` results and gives explicit errors when Supabase is unconfigured or no user is authenticated; callers must not report a remote save when `error` is present.
+`src/workspaceData.ts` is the integration seam between the app and this schema. It uses the existing nullable Supabase client and authenticated user to find or create a personal workspace, load transactions, replace a validated transaction ledger, load the default watchlist, and add or remove its symbols. It returns `{ data, error }` results and gives explicit errors when Supabase is unconfigured or no user is authenticated; callers must not report a remote save when `error` is present.
 
-Database transaction IDs are UUIDs, while the current `Transaction` type uses numeric IDs. The adapter maps UUIDs to stable numeric IDs for the current app shape and omits the local ID when inserting. Transaction replacement validates the complete input with the existing portfolio parser before deleting anything. The current migration does not expose a SQL transaction/RPC, so an insert failure after deletion is reported clearly rather than presented as a successful atomic remote save.
+Database transaction IDs are UUIDs, while the current `Transaction` type uses numeric IDs. The adapter maps UUIDs to stable numeric IDs for the current app shape and omits the local ID when inserting. Transaction replacement validates the complete input with the existing portfolio parser before deleting anything. The current migration does not expose a SQL transaction/RPC, so replacement inserts the new ledger before deleting the old one. If the delete fails, the new rows are removed again; if that also fails, both ledgers remain and the error says so. No failure removes the existing ledger without saving the new one.
 
-Authenticated app state loads through this module, and adding or deleting a transaction or changing the watchlist saves through it. The app does not yet call `replaceWorkspaceTransactions`, so a ledger imported while signed in is not saved remotely. The app also mirrors the current ledger and watchlist to localStorage in both modes, and sign-out does not clear that copy.
+Authenticated app state loads through this module, and adding or deleting a transaction or changing the watchlist saves through it. Importing a ledger calls `replaceWorkspaceTransactions`. Signed-in data is held in memory only; localStorage is used by the local demo workspace.
 
 ## Setup
 
@@ -20,7 +20,7 @@ Authenticated app state loads through this module, and adding or deleting a tran
    supabase link --project-ref YOUR_PROJECT_REF
    ```
 
-4. Apply the migration:
+4. Apply the migrations. `0002` is required: with `0001` alone, Postgres rejects workspace queries with an infinite-recursion policy error:
 
    ```sh
    supabase db push
