@@ -1,14 +1,14 @@
 # Supabase backend foundation
 
-This directory contains the initial database foundation for Returns Cockpit. The browser app still uses localStorage; this migration is intentionally not connected to the current app yet and is suitable for a future web or Expo client.
+This directory contains the initial database foundation for Returns Cockpit. The web app uses it when Supabase is configured and a user is signed in; otherwise the app runs as a local demo backed by localStorage. The schema is also suitable for a future Expo client.
 
 ## Data-layer contract
 
-`src/workspaceData.ts` is the integration seam for the next app step. It uses the existing nullable Supabase client and authenticated user to find or create a personal workspace, load transactions, replace a validated transaction ledger, and load/save the default watchlist. It returns `{ data, error }` results and gives explicit errors when Supabase is unconfigured or no user is authenticated; callers must not report a remote save when `error` is present.
+`src/workspaceData.ts` is the integration seam between the app and this schema. It uses the existing nullable Supabase client and authenticated user to find or create a personal workspace, load transactions, replace a validated transaction ledger, and load/save the default watchlist. It returns `{ data, error }` results and gives explicit errors when Supabase is unconfigured or no user is authenticated; callers must not report a remote save when `error` is present.
 
 Database transaction IDs are UUIDs, while the current `Transaction` type uses numeric IDs. The adapter maps UUIDs to stable numeric IDs for the current app shape and omits the local ID when inserting. Transaction replacement validates the complete input with the existing portfolio parser before deleting anything. The current migration does not expose a SQL transaction/RPC, so an insert failure after deletion is reported clearly rather than presented as a successful atomic remote save.
 
-The next step is to connect authenticated app state to this module, replacing the localStorage read/write path only after remote loading, save errors, and sign-out behavior have visible UI states.
+Authenticated app state loads through this module, and adding or deleting a transaction or changing the watchlist saves through it. The app does not yet call `replaceWorkspaceTransactions`, so a ledger imported while signed in is not saved remotely. The app also mirrors the current ledger and watchlist to localStorage in both modes, and sign-out does not clear that copy.
 
 ## Setup
 
@@ -55,14 +55,14 @@ The function calls Finnhub `/quote?symbol=...&token=...` once per symbol with an
 
 ### Stable response contract
 
-Successful and partial responses use `{ data: PriceSnapshot[], error: string | null }`. Each `PriceSnapshot` contains `symbol`, `price` (`number` or `null`), `status` (`fresh`, `stale`, or `unavailable`), `source`, and `asOf` (`string` or `null`), with an optional `reason` for unavailable data. Configuration and input failures return `503` and `400`; upstream failures return `502`; timeouts return `504`. Partial upstream responses return `502` with unavailable entries preserved in `data`.
+Successful and partial responses use `{ data: PriceSnapshot[], error: string | null }`. Each `PriceSnapshot` contains `symbol`, `price` (`number` or `null`), `status` (`fresh`, `stale`, or `unavailable`), `source`, and `asOf` (`string` or `null`), with an optional `reason` for unavailable data. Configuration and input failures return `503` and `400`, and methods other than `POST` and `OPTIONS` return `405`. If any symbol is unavailable, including after an upstream error or timeout, the function returns `502` with every entry preserved in `data`. The browser client currently discards `data` on a `502`; see the known limitations in the [root README](../README.md#known-limitations).
 
-The browser boundary in `src/liveMarketData.ts` requires Supabase configuration and an authenticated user before invoking the function. It does not call a provider directly. Live prices are not wired into the existing dashboard; local demo data remains unchanged.
+The browser boundary in `src/liveMarketData.ts` requires Supabase configuration and an authenticated user before invoking the function. It does not call a provider directly. The dashboard calls it for signed-in users; the local demo workspace uses demo prices only.
 
 ## Schema and RLS assumptions
 
 - `profiles` is keyed to `auth.users`; profile rows are private to the signed-in user.
-- A workspace owner should create the initial `workspace_members` row for themselves after creating a workspace. The owner is also recognized through `workspaces.owner_id`.
+- A workspace owner should create the initial `workspace_members` row for themselves after creating a workspace. The owner is also recognized through `workspaces.owner_id` for workspace and membership rows, but transactions and watchlists require the membership row.
 - Members can read and write workspace transactions and watchlists. Workspace owners alone can update or delete a workspace and manage membership rows.
 - The policies assume requests use Supabase Auth and `auth.uid()` is populated. Service-role operations bypass RLS and must remain server-side.
 - Amounts and prices use PostgreSQL `numeric`; transaction currency defaults to `USD` but remains explicit for future multi-currency support.
