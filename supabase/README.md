@@ -55,7 +55,7 @@ The function calls Finnhub `/quote?symbol=...&token=...` once per symbol with an
 
 ### Stable response contract
 
-Successful and partial responses use `{ data: PriceSnapshot[], error: string | null }`. Each `PriceSnapshot` contains `symbol`, `price` (`number` or `null`), `status` (`fresh`, `stale`, or `unavailable`), `source`, and `asOf` (`string` or `null`), with an optional `reason` for unavailable data. Configuration and input failures return `503` and `400`, and methods other than `POST` and `OPTIONS` return `405`. If any symbol is unavailable, including after an upstream error or timeout, the function returns `502` with every entry preserved in `data`. The browser client currently discards `data` on a `502`; see the known limitations in the [root README](../README.md#known-limitations).
+Successful and partial responses use `{ data: PriceSnapshot[], error: string | null }`. Each `PriceSnapshot` contains `symbol`, `price` (`number` or `null`), `status` (`fresh`, `stale`, or `unavailable`), `source`, and `asOf` (`string` or `null`), with an optional `reason` for unavailable data. Configuration and input failures return `503` and `400`, and methods other than `POST` and `OPTIONS` return `405`. If any symbol is unavailable, including after an upstream error or timeout, the function returns `502` with every entry preserved in `data`. The browser client reads `data` from a `502` so valid quotes are kept. The function itself never returns `stale`; the browser derives it from `asOf`.
 
 The browser boundary in `src/liveMarketData.ts` requires Supabase configuration and an authenticated user before invoking the function. It does not call a provider directly. The dashboard calls it for signed-in users; the local demo workspace uses demo prices only.
 

@@ -4,7 +4,7 @@ Design brief: [agent-generated design review](.github/design/maya-design-review.
 
 The chosen product name is **Returns Cockpit**, with the descriptor "Understand your portfolio with clarity." The visual direction keeps the deep navy, teal, coral, gold, and soft green-gray palette, with Georgia headings and a clean sans-serif for interface text.
 
-Returns Cockpit is a trustworthy portfolio-understanding tool. It records manual transactions and explains portfolio value and returns using prices labeled as demo or live. It does not execute trades or make guaranteed recommendations.
+Returns Cockpit is a trustworthy portfolio-understanding tool. It records manual transactions and explains portfolio value and returns using prices labeled as demo, fresh, stale, or unavailable. It does not execute trades or make guaranteed recommendations.
 
 ## Current milestone
 
@@ -21,9 +21,6 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 
 ## Known limitations
 
-- **Quote URL:** the Edge Function resolves `/quote` against the host root, so it requests `https://finnhub.io/quote` and drops the `/api/v1` path. Live quotes are not expected to work until this is fixed.
-- **Partial quotes:** the function returns HTTP 502 when any symbol is unavailable. The Supabase client treats that as a failure, so the app discards the valid quotes in the same response.
-- **Stale and source labels:** nothing currently marks a quote `stale`, and the dashboard does not display the source name or per-symbol status.
 - **Import while signed in:** importing a ledger updates only the browser copy. It is not saved to the workspace and is lost on the next load.
 
 ## Supabase backend foundation
@@ -78,7 +75,7 @@ supabase secrets set MARKET_DATA_PROVIDER=finnhub FINNHUB_API_KEY=replace-me FIN
 
 The secret command uses a placeholder; replace `replace-me` with the real secret without committing it. The function requests one Finnhub `/quote` response per symbol, applies an eight-second timeout, maps invalid or zero quotes to `unavailable`, and keeps the other symbols in the response body.
 
-When `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured and a user is signed in, the dashboard requests one snapshot for every held symbol and watchlist symbol through `fetchLiveMarketData`. When a request succeeds, live snapshots drive portfolio calculations and the dashboard shows a live or live-plus-demo label with an as-of time. When it fails, the last successful values are kept, or demo prices if there are none, and an error is shown. Quotes load with the authenticated dashboard, and again when the session or the set of held and watched symbols changes or the user presses Refresh quotes. Required server-side secrets are `MARKET_DATA_PROVIDER`, `FINNHUB_API_KEY`, and optionally `FINNHUB_API_BASE_URL`; the browser must never receive `FINNHUB_API_KEY`.
+When `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured and a user is signed in, the dashboard requests one snapshot for every held symbol and watchlist symbol through `fetchLiveMarketData`. Live snapshots drive portfolio calculations, and each holding shows its price status, with source and quote time for live prices. A live quote is labeled stale once its timestamp is more than 24 hours old, which includes weekends and market holidays. When a symbol or a whole request fails, the last live value is kept, or the demo price if there is none, and an error is shown. Quotes load once the workspace has loaded, and again when the held and watched symbols change or the user presses Refresh quotes, which is limited to once a minute. Required server-side secrets are `MARKET_DATA_PROVIDER`, `FINNHUB_API_KEY`, and optionally `FINNHUB_API_BASE_URL`; the browser must never receive `FINNHUB_API_KEY`.
 
 ## Educational insights boundary
 

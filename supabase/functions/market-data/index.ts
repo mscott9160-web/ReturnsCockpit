@@ -11,7 +11,7 @@ type PriceSnapshot = {
 
 type MarketDataResponse = { data: PriceSnapshot[]; error: string | null };
 
-import { parseFinnhubQuote } from "./finnhub.ts";
+import { buildQuoteUrl, parseFinnhubQuote } from "./finnhub.ts";
 
 const MAX_SYMBOLS = 25;
 const symbolPattern = /^[A-Z][A-Z0-9.-]{0,9}$/;
@@ -79,10 +79,7 @@ const handler = async (request: Request): Promise<Response> => {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {
-        const url = new URL("/quote", `${baseUrl.replace(/\/$/, "")}/`);
-        url.searchParams.set("symbol", symbol);
-        url.searchParams.set("token", apiKey);
-        const upstream = await fetch(url, {
+        const upstream = await fetch(buildQuoteUrl(baseUrl, symbol, apiKey), {
           headers: { Accept: "application/json" },
           signal: controller.signal,
         });

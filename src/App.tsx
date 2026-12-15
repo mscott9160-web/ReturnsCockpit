@@ -7,8 +7,13 @@ import {
   validateTransaction,
 } from "./portfolio";
 import type { Transaction, TransactionType } from "./portfolio";
-import { getDemoPriceSnapshots, mergePriceSnapshots } from "./marketData";
-import { fetchLiveMarketData } from "./liveMarketData";
+import {
+  getDemoPriceSnapshots,
+  mergePriceSnapshots,
+  priceLabel,
+  summarizePrices,
+} from "./marketData";
+import { describeQuoteProblem, fetchLiveMarketData } from "./liveMarketData";
 import { buildInsights, calculateAllocation } from "./insights";
 import { getCurrentSession, signInWithEmail, signOut, signUpWithEmail } from "./auth";
 import { isSupabaseConfigured, supabase } from "./supabase";
@@ -35,6 +40,7 @@ const colors: Record<string, string> = {
   MSFT: "#6d95c8",
   AMZN: "#e4b56b",
 };
+const refreshCooldownMs = 60_000;
 const storageKey = "returns-cockpit.transactions.v1";
 const watchlistStorageKey = "returns-cockpit.watchlist.v1";
 const defaultWatchlist = ["TSLA", "GOOGL", "V"];
@@ -210,7 +216,8 @@ function App() {
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState("");
   const [priceSnapshots, setPriceSnapshots] = useState(() => getDemoPriceSnapshots());
-  const [quotesLoading, setQuotesLoading] = useState(false);
+  const [settledQuoteRequest, setSettledQuoteRequest] = useState("");
+  const [refreshCoolingDown, setRefreshCoolingDown] = useState(false);
   const [quotesError, setQuotesError] = useState("");
   const [quotesRetry, setQuotesRetry] = useState(0);
 
@@ -322,40 +329,36 @@ function App() {
     ]),
   ];
   const quoteSymbolKey = quoteSymbols.join(",");
+  // Keyed by user id, not session, so token refreshes do not trigger another quote request.
+  const userId = session?.user.id;
+  const quoteRequest =
+    userId && workspaceId && quoteSymbolKey
+      ? `${userId}|${workspaceId}|${quoteSymbolKey}|${quotesRetry}`
+      : "";
+  const quotesLoading = quoteRequest !== "" && settledQuoteRequest !== quoteRequest;
   useEffect(() => {
-    if (!isSupabaseConfigured || !session || !quoteSymbolKey) return;
+    if (!quoteRequest) return;
     let active = true;
     fetchLiveMarketData(quoteSymbolKey.split(","))
+      .catch((error) => ({
+        data: [],
+        error: error instanceof Error ? error.message : "Unknown error.",
+      }))
       .then((response) => {
         if (!active) return;
-        if (response.data.length > 0)
-          setPriceSnapshots((current) => mergePriceSnapshots(current, response.data));
-        if (
-          response.error ||
-          response.data.some(
-            (snapshot) => snapshot.status === "unavailable" || snapshot.price === null,
-          )
-        ) {
-          setQuotesError(
-            response.error ||
-              "Some live quotes were unavailable. Demo prices are being used for those symbols.",
-          );
-        }
-        if (response.data.length === 0 && response.error)
-          setQuotesError(`Live prices unavailable. Demo prices are being used. ${response.error}`);
-        setQuotesLoading(false);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setQuotesError(
-          `Live prices unavailable. Demo prices are being used. ${error instanceof Error ? error.message : "Unknown error."}`,
-        );
-        setQuotesLoading(false);
+        setPriceSnapshots((current) => mergePriceSnapshots(current, response.data));
+        setQuotesError(describeQuoteProblem(response));
+        setSettledQuoteRequest(quoteRequest);
       });
     return () => {
       active = false;
     };
-  }, [session, quoteSymbolKey, quotesRetry]);
+  }, [quoteRequest, quoteSymbolKey]);
+  useEffect(() => {
+    if (!refreshCoolingDown) return;
+    const timer = setTimeout(() => setRefreshCoolingDown(false), refreshCooldownMs);
+    return () => clearTimeout(timer);
+  }, [refreshCoolingDown]);
   const summary = calculateReturns(transactions, priceSnapshots);
   const allocation = calculateAllocation(summary.holdings);
   const insights = buildInsights(summary.holdings, {
@@ -466,21 +469,10 @@ function App() {
     if (result.error) setAuthError(result.error.message);
   };
 
-  const quoteValues = Object.values(priceSnapshots);
-  const liveQuotes = quoteValues.filter(
-    (snapshot) => snapshot.status === "fresh" || snapshot.status === "stale",
+  const priceSummary = summarizePrices(
+    summary.holdings.map((holding) => holding.symbol),
+    priceSnapshots,
   );
-  const hasDemoQuotes = quoteValues.some((snapshot) => snapshot.status === "demo");
-  const sourceLabel =
-    liveQuotes.length > 0 && !hasDemoQuotes
-      ? `Live ${liveQuotes.some((snapshot) => snapshot.status === "stale") ? "stale" : "snapshot"}`
-      : liveQuotes.length > 0
-        ? "Live snapshot + demo fallback"
-        : "Demo prices";
-  const asOf = liveQuotes.find((snapshot) => snapshot.asOf)?.asOf || priceSnapshots.AAPL.asOf;
-  const asOfLabel = asOf
-    ? new Date(asOf).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })
-    : "unknown";
 
   if (isSupabaseConfigured && authLoading)
     return (
@@ -574,26 +566,30 @@ function App() {
                   year: "numeric",
                 })}{" "}
                 <span className="market-status">
-                  {quotesLoading ? "Loading quotes..." : sourceLabel}
+                  {quotesLoading ? "Loading quotes..." : priceSummary.label}
                 </span>
               </p>
               <h1>Good morning, Jordan.</h1>
               <p className="muted">Here is your portfolio at a glance.</p>
               <p className="price-note">
-                {sourceLabel} as of {asOfLabel}. {quotesLoading && "Updating live snapshots."}
+                {priceSummary.label}. {priceSummary.detail}{" "}
+                {quotesLoading && "Updating live quotes."}
               </p>
               {session && (
                 <button
                   className="secondary-button quote-retry"
                   type="button"
                   onClick={() => {
-                    setQuotesError("");
-                    setQuotesLoading(true);
+                    setRefreshCoolingDown(true);
                     setQuotesRetry((value) => value + 1);
                   }}
-                  disabled={quotesLoading}
+                  disabled={quotesLoading || refreshCoolingDown}
                 >
-                  {quotesLoading ? "Loading quotes..." : "Refresh quotes"}
+                  {quotesLoading
+                    ? "Loading quotes..."
+                    : refreshCoolingDown
+                      ? "Refresh available within a minute"
+                      : "Refresh quotes"}
                 </button>
               )}
             </div>
@@ -716,6 +712,7 @@ function App() {
                           <td>{money(holding.averageCost)}</td>
                           <td>
                             <strong>{money(holding.marketValue)}</strong>
+                            <small>{priceLabel(priceSnapshots[holding.symbol])}</small>
                           </td>
                           <td
                             className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}
@@ -817,7 +814,10 @@ function App() {
                           <strong>{holding.symbol}</strong>
                         </td>
                         <td>{holding.shares.toLocaleString()}</td>
-                        <td>{money(holding.marketValue)}</td>
+                        <td>
+                          {money(holding.marketValue)}
+                          <small>{priceLabel(priceSnapshots[holding.symbol])}</small>
+                        </td>
                         <td className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}>
                           {signedMoney(holding.unrealized)}
                         </td>
