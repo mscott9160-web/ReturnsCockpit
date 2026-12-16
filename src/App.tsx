@@ -4,6 +4,7 @@ import {
   calculateReturns,
   parseTransactions,
   serializeTransactions,
+  sortByDate,
   validateTransaction,
 } from "./portfolio";
 import type { Transaction, TransactionType } from "./portfolio";
@@ -537,7 +538,7 @@ function Cockpit({ session }: { session: Session | null }) {
         setErrors([`Could not save transaction: ${result.error.message}`]);
         return;
       }
-      setTransactions((current) => [...current, result.data]);
+      setTransactions((current) => sortByDate([...current, result.data]));
     } else setTransactions((current) => [...current, transaction]);
     setErrors([]);
     closeTransactionModal();
