@@ -1,4 +1,4 @@
-import type { User } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { parseTransactions } from "./portfolio.ts";
 import type { Transaction } from "./portfolio.ts";
 import { isSupabaseConfigured, supabase } from "./supabase.ts";
@@ -58,8 +58,7 @@ export function transactionToRow(transaction: Transaction, workspaceId: string, 
   };
 }
 
-async function currentUser(): Promise<WorkspaceResult<User>> {
-  const client = configuredClient();
+async function currentUser(client = configuredClient()): Promise<WorkspaceResult<User>> {
   if (!client)
     return errorResult(
       null as never,
@@ -126,11 +125,14 @@ export async function loadWorkspaceTransactions(
   };
 }
 
+// Inserts the new ledger before removing the old one, so no failure can lose transactions.
+// Rows from one insert share a created_at, which separates the new ledger from the old.
 export async function replaceWorkspaceTransactions(
   workspaceId: string,
   transactions: Transaction[],
+  client: SupabaseClient | null = configuredClient(),
 ): Promise<WorkspaceResult<Transaction[]>> {
-  const user = await currentUser();
+  const user = await currentUser(client);
   if (user.error) return { data: [], error: user.error };
   try {
     parseTransactions(JSON.stringify({ transactions }));
@@ -140,35 +142,37 @@ export async function replaceWorkspaceTransactions(
       error instanceof Error ? error.message : "Transactions failed validation.",
     );
   }
-  const client = configuredClient()!;
-  const deleted = await client
-    .from("transactions")
-    .delete()
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.data.id);
-  if (deleted.error)
-    return {
-      data: [],
-      error: new Error(`Could not replace workspace transactions: ${deleted.error.message}`),
-    };
-  if (transactions.length === 0) return { data: [], error: null };
-  const inserted = await client
+  const inserted = await client!
     .from("transactions")
     .insert(
       transactions.map((transaction) => transactionToRow(transaction, workspaceId, user.data.id)),
     )
-    .select("id,type,symbol,transaction_date,shares,amount,price,fees");
+    .select("id,type,symbol,transaction_date,shares,amount,price,fees,created_at");
   if (inserted.error)
-    return {
-      data: [],
-      error: new Error(
-        `Transactions were removed but could not be re-imported: ${inserted.error.message}`,
-      ),
-    };
-  return {
-    data: ((inserted.data ?? []) as TransactionRow[]).map(transactionRowToTransaction),
-    error: null,
-  };
+    return errorResult(
+      [],
+      `The import was not saved and your existing ledger is unchanged: ${inserted.error.message}`,
+    );
+  const rows = inserted.data as (TransactionRow & { created_at: string })[];
+  const importedAt = rows[0].created_at;
+  const ownRows = () =>
+    client!
+      .from("transactions")
+      .delete()
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", user.data.id);
+  const removed = await ownRows().lt("created_at", importedAt);
+  if (removed.error) {
+    const undone = await ownRows().eq("created_at", importedAt);
+    return errorResult(
+      [],
+      undone.error
+        ? "The import was saved, but the previous ledger could not be removed. " +
+            "Reload to review the combined ledger before importing again."
+        : `The import was undone and your existing ledger is unchanged: ${removed.error.message}`,
+    );
+  }
+  return { data: rows.map(transactionRowToTransaction), error: null };
 }
 
 export async function loadWatchlistSymbols(
@@ -195,32 +199,75 @@ export async function loadWatchlistSymbols(
     : { data: ((items.data ?? []) as WatchlistItemRow[]).map((item) => item.symbol), error: null };
 }
 
-export async function saveWatchlistSymbols(
+export async function addWatchlistSymbol(
   workspaceId: string,
-  symbols: string[],
-): Promise<WorkspaceResult<string[]>> {
-  const user = await currentUser();
-  if (user.error) return { data: [], error: user.error };
-  const client = configuredClient()!;
-  const list = await client
+  symbol: string,
+  client: SupabaseClient | null = configuredClient(),
+): Promise<WorkspaceResult<null>> {
+  const user = await currentUser(client);
+  if (user.error) return { data: null, error: user.error };
+  const list = await client!
     .from("watchlists")
     .upsert({ workspace_id: workspaceId, name: "Default" }, { onConflict: "workspace_id,name" })
     .select("id")
     .single();
-  if (list.error) return { data: [], error: list.error };
-  const watchlistId = (list.data as { id: string }).id;
-  const removed = await client.from("watchlist_items").delete().eq("watchlist_id", watchlistId);
-  if (removed.error) return { data: [], error: removed.error };
-  const normalized = [
-    ...new Set(symbols.map((symbol) => symbol.trim().toUpperCase()).filter(Boolean)),
-  ];
-  if (normalized.length) {
-    const inserted = await client
-      .from("watchlist_items")
-      .insert(normalized.map((symbol) => ({ watchlist_id: watchlistId, symbol })));
-    if (inserted.error) return { data: [], error: inserted.error };
+  if (list.error) return { data: null, error: list.error };
+  const added = await client!
+    .from("watchlist_items")
+    .upsert(
+      { watchlist_id: (list.data as { id: string }).id, symbol },
+      { onConflict: "watchlist_id,symbol", ignoreDuplicates: true },
+    );
+  return { data: null, error: added.error };
+}
+
+export async function removeWatchlistSymbol(
+  workspaceId: string,
+  symbol: string,
+  client: SupabaseClient | null = configuredClient(),
+): Promise<WorkspaceResult<null>> {
+  const user = await currentUser(client);
+  if (user.error) return { data: null, error: user.error };
+  const list = await client!
+    .from("watchlists")
+    .select("id")
+    .eq("workspace_id", workspaceId)
+    .eq("name", "Default")
+    .single();
+  if (list.error) return { data: null, error: list.error };
+  const removed = await client!
+    .from("watchlist_items")
+    .delete()
+    .eq("watchlist_id", (list.data as { id: string }).id)
+    .eq("symbol", symbol);
+  return { data: null, error: removed.error };
+}
+
+export type WorkspaceData = {
+  workspaceId: string;
+  transactions: Transaction[];
+  watchlist: string[];
+};
+
+export async function loadWorkspaceData(): Promise<WorkspaceResult<WorkspaceData | null>> {
+  try {
+    const workspace = await findOrCreatePersonalWorkspace();
+    if (workspace.error || !workspace.data)
+      return { data: null, error: workspace.error ?? new Error("Could not open your workspace.") };
+    const workspaceId = workspace.data.id;
+    const [transactions, watchlist] = await Promise.all([
+      loadWorkspaceTransactions(workspaceId),
+      loadWatchlistSymbols(workspaceId),
+    ]);
+    const error = transactions.error ?? watchlist.error;
+    if (error) return { data: null, error };
+    return {
+      data: { workspaceId, transactions: transactions.data, watchlist: watchlist.data },
+      error: null,
+    };
+  } catch (error) {
+    return errorResult(null, error instanceof Error ? error.message : "Could not load your data.");
   }
-  return { data: normalized, error: null };
 }
 
 export async function addWorkspaceTransaction(

@@ -85,7 +85,7 @@ export function buildInsights(holdings: Holding[], contributions: ReturnContribu
       ? `${holdings.length} holdings are currently valued`
       : "No holdings are currently valued",
     explanation: holdings.length
-      ? "Allocation percentages use current market value from the local demo price data."
+      ? "Allocation percentages use current market value at the prices shown, which may be demo or live."
       : "Add a supported buy transaction to create an allocation observation.",
     input: "Total market value",
     value: totalMarketValue,

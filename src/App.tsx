@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import {
   calculateReturns,
   parseTransactions,
@@ -7,18 +7,23 @@ import {
   validateTransaction,
 } from "./portfolio";
 import type { Transaction, TransactionType } from "./portfolio";
-import { getDemoPriceSnapshots, mergePriceSnapshots } from "./marketData";
-import { fetchLiveMarketData } from "./liveMarketData";
+import {
+  getDemoPriceSnapshots,
+  mergePriceSnapshots,
+  priceLabel,
+  summarizePrices,
+} from "./marketData";
+import { describeQuoteProblem, fetchLiveMarketData } from "./liveMarketData";
 import { buildInsights, calculateAllocation } from "./insights";
 import { getCurrentSession, signInWithEmail, signOut, signUpWithEmail } from "./auth";
 import { isSupabaseConfigured, supabase } from "./supabase";
 import {
+  addWatchlistSymbol,
   addWorkspaceTransaction,
   deleteWorkspaceTransaction,
-  findOrCreatePersonalWorkspace,
-  loadWatchlistSymbols,
-  loadWorkspaceTransactions,
-  saveWatchlistSymbols,
+  loadWorkspaceData,
+  removeWatchlistSymbol,
+  replaceWorkspaceTransactions,
 } from "./workspaceData";
 import type { Session } from "@supabase/supabase-js";
 import "./App.css";
@@ -35,6 +40,7 @@ const colors: Record<string, string> = {
   MSFT: "#6d95c8",
   AMZN: "#e4b56b",
 };
+const refreshCooldownMs = 60_000;
 const storageKey = "returns-cockpit.transactions.v1";
 const watchlistStorageKey = "returns-cockpit.watchlist.v1";
 const defaultWatchlist = ["TSLA", "GOOGL", "V"];
@@ -202,18 +208,87 @@ function AuthScreen({ initialError = "" }: { initialError?: string }) {
   );
 }
 
+function ConfirmDialog({
+  title,
+  confirmLabel,
+  busy,
+  errors,
+  onConfirm,
+  onCancel,
+  children,
+}: {
+  title: string;
+  confirmLabel: string;
+  busy: boolean;
+  errors: string[];
+  onConfirm: () => void;
+  onCancel: () => void;
+  children: ReactNode;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const trigger = document.activeElement;
+    cancelRef.current?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement) trigger.focus();
+    };
+  }, []);
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) onCancel();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [busy, onCancel]);
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <section
+        className="modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-description"
+      >
+        <p className="eyebrow">PORTFOLIO LEDGER</p>
+        <h2 id="confirm-title">{title}</h2>
+        <p id="confirm-description" className="confirm-copy">
+          {children}
+        </p>
+        <FormErrors errors={errors} />
+        <div className="confirm-actions">
+          <button
+            ref={cancelRef}
+            className="secondary-button"
+            type="button"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button className="danger-button" type="button" onClick={onConfirm} disabled={busy}>
+            {busy ? "Saving..." : confirmLabel}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function FormErrors({ errors }: { errors: string[] }) {
+  if (errors.length === 0) return null;
+  return (
+    <div className="form-errors" role="alert">
+      {errors.map((error) => (
+        <p key={error}>{error}</p>
+      ))}
+    </div>
+  );
+}
+
 function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
   const [authError, setAuthError] = useState("");
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
-  const [dataLoading, setDataLoading] = useState(false);
-  const [dataError, setDataError] = useState("");
-  const [priceSnapshots, setPriceSnapshots] = useState(() => getDemoPriceSnapshots());
-  const [quotesLoading, setQuotesLoading] = useState(false);
-  const [quotesError, setQuotesError] = useState("");
-  const [quotesRetry, setQuotesRetry] = useState(0);
-
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let mounted = true;
@@ -234,7 +309,36 @@ function App() {
     };
   }, []);
 
+  if (!isSupabaseConfigured) return <Cockpit session={null} />;
+  if (authLoading)
+    return (
+      <main className="auth-shell">
+        <div className="auth-loading" role="status">
+          Checking your session...
+        </div>
+      </main>
+    );
+  if (!session) return <AuthScreen initialError={authError} />;
+  // Keyed by user so no portfolio state survives a sign-out or account change.
+  return <Cockpit key={session.user.id} session={session} />;
+}
+
+// A null session means the local demo workspace.
+function Cockpit({ session }: { session: Session | null }) {
+  const userId = session?.user.id;
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [workspaceError, setWorkspaceError] = useState("");
+  const [workspaceRetry, setWorkspaceRetry] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+  const [dataError, setDataError] = useState("");
+  const [priceSnapshots, setPriceSnapshots] = useState(() => getDemoPriceSnapshots());
+  const [settledQuoteRequest, setSettledQuoteRequest] = useState("");
+  const [refreshCoolingDown, setRefreshCoolingDown] = useState(false);
+  const [quotesError, setQuotesError] = useState("");
+  const [quotesRetry, setQuotesRetry] = useState(0);
+
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    if (session) return [];
     const saved = localStorage.getItem(storageKey);
     return saved ? JSON.parse(saved) : initialTransactions;
   });
@@ -242,77 +346,61 @@ function App() {
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
   const addTransactionButtonRef = useRef<HTMLButtonElement>(null);
   const transactionTypeRef = useRef<HTMLSelectElement>(null);
-  const deleteCancelRef = useRef<HTMLButtonElement>(null);
-  const deleteTriggerRef = useRef<HTMLButtonElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [pendingImport, setPendingImport] = useState<Transaction[] | null>(null);
   const [activeNav, setActiveNav] = useState("Overview");
   const [errors, setErrors] = useState<string[]>([]);
   const [watchlist, setWatchlist] = useState<string[]>(() => {
+    if (session) return [];
     const saved = localStorage.getItem(watchlistStorageKey);
     return saved ? JSON.parse(saved) : defaultWatchlist;
   });
   const [watchlistInput, setWatchlistInput] = useState("");
-  const [backupError, setBackupError] = useState("");
+  const [importStatus, setImportStatus] = useState<{
+    type: "error" | "success";
+    message: string;
+  } | null>(null);
   const closeTransactionModal = () => {
     setIsModalOpen(false);
     setErrors([]);
     addTransactionButtonRef.current?.focus();
   };
-  const closeDeleteDialog = () => {
+  const closeConfirmDialog = () => {
     setTransactionToDelete(null);
-    deleteTriggerRef.current?.focus();
+    setPendingImport(null);
+    setErrors([]);
   };
   useEffect(() => {
-    if (!isModalOpen) return;
-    transactionTypeRef.current?.focus();
+    if (isModalOpen) transactionTypeRef.current?.focus();
+  }, [isModalOpen]);
+  useEffect(() => {
+    if (!isModalOpen || isSaving) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeTransactionModal();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isModalOpen]);
+  }, [isModalOpen, isSaving]);
   useEffect(() => {
-    if (!transactionToDelete) return;
-    deleteCancelRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeDeleteDialog();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [transactionToDelete]);
-  useEffect(() => {
-    if (!isSupabaseConfigured || !session) return;
+    if (!userId) return;
     let active = true;
-    findOrCreatePersonalWorkspace().then(async (workspaceResult) => {
+    loadWorkspaceData().then((result) => {
       if (!active) return;
-      setDataLoading(true);
-      if (workspaceResult.error || !workspaceResult.data) {
-        setDataError(workspaceResult.error?.message || "Could not open your workspace.");
-        setDataLoading(false);
+      if (result.error || !result.data) {
+        setWorkspaceError(result.error?.message || "Could not load your workspace data.");
         return;
       }
-      const [transactionsResult, watchlistResult] = await Promise.all([
-        loadWorkspaceTransactions(workspaceResult.data.id),
-        loadWatchlistSymbols(workspaceResult.data.id),
-      ]);
-      if (!active) return;
-      if (transactionsResult.error || watchlistResult.error) {
-        setDataError(
-          transactionsResult.error?.message ||
-            watchlistResult.error?.message ||
-            "Could not load your workspace data.",
-        );
-        setDataLoading(false);
-        return;
-      }
-      setWorkspaceId(workspaceResult.data.id);
-      setTransactions(transactionsResult.data);
-      setWatchlist(watchlistResult.data);
-      setDataLoading(false);
+      // Earlier versions mirrored signed-in data here, where the next person could see it.
+      localStorage.removeItem(storageKey);
+      localStorage.removeItem(watchlistStorageKey);
+      setTransactions(result.data.transactions);
+      setWatchlist(result.data.watchlist);
+      setWorkspaceId(result.data.workspaceId);
     });
     return () => {
       active = false;
     };
-  }, [session]);
+  }, [userId, workspaceRetry]);
   const quoteSymbols = [
     ...new Set([
       ...transactions
@@ -322,40 +410,35 @@ function App() {
     ]),
   ];
   const quoteSymbolKey = quoteSymbols.join(",");
+  // Keyed by user id, not session, so token refreshes do not trigger another quote request.
+  const quoteRequest =
+    userId && workspaceId && quoteSymbolKey
+      ? `${userId}|${workspaceId}|${quoteSymbolKey}|${quotesRetry}`
+      : "";
+  const quotesLoading = quoteRequest !== "" && settledQuoteRequest !== quoteRequest;
   useEffect(() => {
-    if (!isSupabaseConfigured || !session || !quoteSymbolKey) return;
+    if (!quoteRequest) return;
     let active = true;
     fetchLiveMarketData(quoteSymbolKey.split(","))
+      .catch((error) => ({
+        data: [],
+        error: error instanceof Error ? error.message : "Unknown error.",
+      }))
       .then((response) => {
         if (!active) return;
-        if (response.data.length > 0)
-          setPriceSnapshots((current) => mergePriceSnapshots(current, response.data));
-        if (
-          response.error ||
-          response.data.some(
-            (snapshot) => snapshot.status === "unavailable" || snapshot.price === null,
-          )
-        ) {
-          setQuotesError(
-            response.error ||
-              "Some live quotes were unavailable. Demo prices are being used for those symbols.",
-          );
-        }
-        if (response.data.length === 0 && response.error)
-          setQuotesError(`Live prices unavailable. Demo prices are being used. ${response.error}`);
-        setQuotesLoading(false);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setQuotesError(
-          `Live prices unavailable. Demo prices are being used. ${error instanceof Error ? error.message : "Unknown error."}`,
-        );
-        setQuotesLoading(false);
+        setPriceSnapshots((current) => mergePriceSnapshots(current, response.data));
+        setQuotesError(describeQuoteProblem(response));
+        setSettledQuoteRequest(quoteRequest);
       });
     return () => {
       active = false;
     };
-  }, [session, quoteSymbolKey, quotesRetry]);
+  }, [quoteRequest, quoteSymbolKey]);
+  useEffect(() => {
+    if (!refreshCoolingDown) return;
+    const timer = setTimeout(() => setRefreshCoolingDown(false), refreshCooldownMs);
+    return () => clearTimeout(timer);
+  }, [refreshCoolingDown]);
   const summary = calculateReturns(transactions, priceSnapshots);
   const allocation = calculateAllocation(summary.holdings);
   const insights = buildInsights(summary.holdings, {
@@ -365,11 +448,11 @@ function App() {
   });
 
   useEffect(() => {
-    localStorage.setItem("returns-cockpit.transactions.v1", JSON.stringify(transactions));
-  }, [transactions]);
+    if (!userId) localStorage.setItem(storageKey, JSON.stringify(transactions));
+  }, [userId, transactions]);
   useEffect(() => {
-    localStorage.setItem(watchlistStorageKey, JSON.stringify(watchlist));
-  }, [watchlist]);
+    if (!userId) localStorage.setItem(watchlistStorageKey, JSON.stringify(watchlist));
+  }, [userId, watchlist]);
 
   const exportLedger = () => {
     const blob = new Blob([serializeTransactions(transactions)], { type: "application/json" });
@@ -381,17 +464,43 @@ function App() {
     URL.revokeObjectURL(url);
   };
 
-  const importLedger = async (event: ChangeEvent<HTMLInputElement>) => {
+  const selectImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    setImportStatus(null);
     try {
       const imported = parseTransactions(await file.text());
-      setTransactions(imported);
-      setBackupError("Ledger imported successfully.");
+      setErrors([]);
+      setPendingImport(imported);
     } catch (error) {
-      setBackupError(error instanceof Error ? error.message : "Could not import this ledger.");
+      setImportStatus({
+        type: "error",
+        message: `Import rejected. ${error instanceof Error ? error.message : "Could not read this file."}`,
+      });
     }
+  };
+
+  const confirmImport = async () => {
+    if (!pendingImport) return;
+    let imported = pendingImport;
+    if (workspaceId) {
+      setErrors([]);
+      setIsSaving(true);
+      const result = await replaceWorkspaceTransactions(workspaceId, pendingImport);
+      setIsSaving(false);
+      if (result.error) {
+        setErrors([result.error.message]);
+        return;
+      }
+      imported = result.data;
+    }
+    setTransactions(imported);
+    setImportStatus({
+      type: "success",
+      message: `Imported ${imported.length} transactions and saved them ${workspaceId ? "to your workspace" : "in this browser"}.`,
+    });
+    closeConfirmDialog();
   };
 
   const addTransaction = async (event: FormEvent<HTMLFormElement>) => {
@@ -419,10 +528,13 @@ function App() {
       ...draft,
       amount: draft.amount || draft.shares * draft.price,
     };
-    if (session && workspaceId) {
+    if (workspaceId) {
+      setErrors([]);
+      setIsSaving(true);
       const result = await addWorkspaceTransaction(workspaceId, transaction);
+      setIsSaving(false);
       if (result.error) {
-        setDataError(`Could not save transaction: ${result.error.message}`);
+        setErrors([`Could not save transaction: ${result.error.message}`]);
         return;
       }
       setTransactions((current) => [...current, result.data]);
@@ -434,69 +546,91 @@ function App() {
   const removeTransaction = async () => {
     if (!transactionToDelete) return;
     const id = transactionToDelete.id;
-    if (session && workspaceId) {
+    if (workspaceId) {
+      setErrors([]);
+      setIsSaving(true);
       const result = await deleteWorkspaceTransaction(workspaceId, id);
+      setIsSaving(false);
       if (result.error) {
-        setDataError(`Could not delete transaction: ${result.error.message}`);
+        setErrors([`Could not delete transaction: ${result.error.message}`]);
         return;
       }
     }
     setTransactions((current) => current.filter((transaction) => transaction.id !== id));
-    closeDeleteDialog();
+    closeConfirmDialog();
   };
 
-  const addWatchlistSymbol = async (event: FormEvent<HTMLFormElement>) => {
+  const submitWatchlistSymbol = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const symbol = watchlistInput.trim().toUpperCase();
     if (!symbol || watchlist.includes(symbol)) return;
-    const next = [...watchlist, symbol];
-    if (session && workspaceId) {
-      const result = await saveWatchlistSymbols(workspaceId, next);
+    setDataError("");
+    if (workspaceId) {
+      const result = await addWatchlistSymbol(workspaceId, symbol);
       if (result.error) {
         setDataError(`Could not save watchlist: ${result.error.message}`);
         return;
       }
     }
-    setWatchlist(next);
+    setWatchlist((current) => (current.includes(symbol) ? current : [...current, symbol]));
     setWatchlistInput("");
+  };
+
+  const deleteWatchlistSymbol = async (symbol: string) => {
+    setDataError("");
+    if (workspaceId) {
+      const result = await removeWatchlistSymbol(workspaceId, symbol);
+      if (result.error) {
+        setDataError(`Could not save watchlist: ${result.error.message}`);
+        return;
+      }
+    }
+    setWatchlist((current) => current.filter((item) => item !== symbol));
   };
 
   const handleSignOut = async () => {
     const result = await signOut();
-    if (result.error) setAuthError(result.error.message);
+    if (result.error) setDataError(`Could not sign out: ${result.error.message}`);
   };
 
-  const quoteValues = Object.values(priceSnapshots);
-  const liveQuotes = quoteValues.filter(
-    (snapshot) => snapshot.status === "fresh" || snapshot.status === "stale",
+  const priceSummary = summarizePrices(
+    summary.holdings.map((holding) => holding.symbol),
+    priceSnapshots,
   );
-  const hasDemoQuotes = quoteValues.some((snapshot) => snapshot.status === "demo");
-  const sourceLabel =
-    liveQuotes.length > 0 && !hasDemoQuotes
-      ? `Live ${liveQuotes.some((snapshot) => snapshot.status === "stale") ? "stale" : "snapshot"}`
-      : liveQuotes.length > 0
-        ? "Live snapshot + demo fallback"
-        : "Demo prices";
-  const asOf = liveQuotes.find((snapshot) => snapshot.asOf)?.asOf || priceSnapshots.AAPL.asOf;
-  const asOfLabel = asOf
-    ? new Date(asOf).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })
-    : "unknown";
 
-  if (isSupabaseConfigured && authLoading)
+  if (session && !workspaceId)
     return (
       <main className="auth-shell">
-        <div className="auth-loading" role="status">
-          Checking your session...
-        </div>
-      </main>
-    );
-  if (isSupabaseConfigured && !session) return <AuthScreen initialError={authError} />;
-  if (isSupabaseConfigured && dataLoading)
-    return (
-      <main className="auth-shell">
-        <div className="auth-loading" role="status">
-          Loading your workspace...
-        </div>
+        {workspaceError ? (
+          <section className="auth-card" aria-labelledby="workspace-error-title">
+            <h1 id="workspace-error-title">We could not load your workspace.</h1>
+            <p className="auth-copy">
+              Your saved data has not been changed. Nothing can be edited until it loads.
+            </p>
+            <p className="auth-status error" role="alert">
+              {workspaceError}
+            </p>
+            <div className="confirm-actions workspace-error-actions">
+              <button className="secondary-button" type="button" onClick={handleSignOut}>
+                Sign out
+              </button>
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => {
+                  setWorkspaceError("");
+                  setWorkspaceRetry((value) => value + 1);
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          </section>
+        ) : (
+          <div className="auth-loading" role="status">
+            Loading your workspace...
+          </div>
+        )}
       </main>
     );
 
@@ -536,7 +670,7 @@ function App() {
           </div>
           <div className="top-actions">
             <span className="workspace-status">
-              {isSupabaseConfigured ? "Signed in workspace" : "Local demo workspace"}
+              {session ? "Signed in workspace" : "Local demo workspace"}
             </span>
             {session && (
               <>
@@ -558,9 +692,9 @@ function App() {
             </button>
           </div>
         </header>
-        {(authError || dataError || quotesError) && (
+        {(dataError || quotesError) && (
           <p className="auth-inline-error" role="alert">
-            {authError || dataError || quotesError}
+            {dataError || quotesError}
           </p>
         )}
         <div className={`page-content view-${activeNav.toLowerCase()}`}>
@@ -574,26 +708,30 @@ function App() {
                   year: "numeric",
                 })}{" "}
                 <span className="market-status">
-                  {quotesLoading ? "Loading quotes..." : sourceLabel}
+                  {quotesLoading ? "Loading quotes..." : priceSummary.label}
                 </span>
               </p>
               <h1>Good morning, Jordan.</h1>
               <p className="muted">Here is your portfolio at a glance.</p>
               <p className="price-note">
-                {sourceLabel} as of {asOfLabel}. {quotesLoading && "Updating live snapshots."}
+                {priceSummary.label}. {priceSummary.detail}{" "}
+                {quotesLoading && "Updating live quotes."}
               </p>
               {session && (
                 <button
                   className="secondary-button quote-retry"
                   type="button"
                   onClick={() => {
-                    setQuotesError("");
-                    setQuotesLoading(true);
+                    setRefreshCoolingDown(true);
                     setQuotesRetry((value) => value + 1);
                   }}
-                  disabled={quotesLoading}
+                  disabled={quotesLoading || refreshCoolingDown}
                 >
-                  {quotesLoading ? "Loading quotes..." : "Refresh quotes"}
+                  {quotesLoading
+                    ? "Loading quotes..."
+                    : refreshCoolingDown
+                      ? "Refresh available within a minute"
+                      : "Refresh quotes"}
                 </button>
               )}
             </div>
@@ -716,6 +854,7 @@ function App() {
                           <td>{money(holding.averageCost)}</td>
                           <td>
                             <strong>{money(holding.marketValue)}</strong>
+                            <small>{priceLabel(priceSnapshots[holding.symbol])}</small>
                           </td>
                           <td
                             className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}
@@ -764,8 +903,8 @@ function App() {
                         <button
                           className="delete-button"
                           type="button"
-                          onClick={(event) => {
-                            deleteTriggerRef.current = event.currentTarget;
+                          onClick={() => {
+                            setErrors([]);
                             setTransactionToDelete(transaction);
                           }}
                           aria-label={`Delete ${transaction.type} transaction`}
@@ -817,7 +956,10 @@ function App() {
                           <strong>{holding.symbol}</strong>
                         </td>
                         <td>{holding.shares.toLocaleString()}</td>
-                        <td>{money(holding.marketValue)}</td>
+                        <td>
+                          {money(holding.marketValue)}
+                          <small>{priceLabel(priceSnapshots[holding.symbol])}</small>
+                        </td>
                         <td className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}>
                           {signedMoney(holding.unrealized)}
                         </td>
@@ -837,7 +979,7 @@ function App() {
                 </div>
                 <span className="panel-note">{watchlist.length} symbols</span>
               </div>
-              <form onSubmit={addWatchlistSymbol}>
+              <form onSubmit={submitWatchlistSymbol}>
                 <label>
                   Ticker
                   <input
@@ -863,17 +1005,7 @@ function App() {
                     <button
                       className="delete-button"
                       type="button"
-                      onClick={async () => {
-                        const next = watchlist.filter((item) => item !== symbol);
-                        if (session && workspaceId) {
-                          const result = await saveWatchlistSymbols(workspaceId, next);
-                          if (result.error) {
-                            setDataError(`Could not save watchlist: ${result.error.message}`);
-                            return;
-                          }
-                        }
-                        setWatchlist(next);
-                      }}
+                      onClick={() => deleteWatchlistSymbol(symbol)}
                       aria-label={`Remove ${symbol} from watchlist`}
                     >
                       x
@@ -896,19 +1028,27 @@ function App() {
                 <button className="secondary-button" type="button" onClick={exportLedger}>
                   Export JSON
                 </button>
-                <label className="secondary-button">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => importInputRef.current?.click()}
+                >
                   Import JSON
-                  <input
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={importLedger}
-                    hidden
-                  />
-                </label>
+                </button>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={selectImport}
+                  hidden
+                />
               </div>
-              {backupError && (
-                <p className="muted" role="status">
-                  {backupError}
+              {importStatus && (
+                <p
+                  className={`auth-status ${importStatus.type}`}
+                  role={importStatus.type === "error" ? "alert" : "status"}
+                >
+                  {importStatus.message}
                 </p>
               )}
               <div className="activity-list">
@@ -932,8 +1072,8 @@ function App() {
                     <button
                       className="delete-button"
                       type="button"
-                      onClick={(event) => {
-                        deleteTriggerRef.current = event.currentTarget;
+                      onClick={() => {
+                        setErrors([]);
                         setTransactionToDelete(transaction);
                       }}
                       aria-label={`Delete ${transaction.type} transaction`}
@@ -952,7 +1092,7 @@ function App() {
           className="modal-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.currentTarget === event.target) closeTransactionModal();
+            if (event.currentTarget === event.target && !isSaving) closeTransactionModal();
           }}
         >
           <section
@@ -971,17 +1111,12 @@ function App() {
                 className="close-button"
                 aria-label="Close dialog"
                 onClick={closeTransactionModal}
+                disabled={isSaving}
               >
                 x
               </button>
             </div>
-            {errors.length > 0 && (
-              <div className="form-errors" role="alert">
-                {errors.map((error) => (
-                  <p key={error}>{error}</p>
-                ))}
-              </div>
-            )}
+            <FormErrors errors={errors} />
             <form onSubmit={addTransaction}>
               <label>
                 Type
@@ -1029,48 +1164,44 @@ function App() {
                 Fees
                 <input name="fees" type="number" min="0" step="any" defaultValue="0" />
               </label>
-              <button className="primary-button modal-submit" type="submit">
-                Save transaction
+              <button className="primary-button modal-submit" type="submit" disabled={isSaving}>
+                {isSaving ? "Saving..." : "Save transaction"}
               </button>
             </form>
           </section>
         </div>
       )}
       {transactionToDelete && (
-        <div className="modal-backdrop" role="presentation">
-          <section
-            className="modal"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-title"
-            aria-describedby="delete-description"
-          >
-            <p className="eyebrow">PORTFOLIO LEDGER</p>
-            <h2 id="delete-title">Delete transaction?</h2>
-            <p id="delete-description" className="confirm-copy">
-              Delete the {transactionToDelete.type} transaction
-              {transactionToDelete.symbol && ` for ${transactionToDelete.symbol}`} dated{" "}
-              {dateLabel(transactionToDelete.date)}.{" "}
-              {transactionToDelete.type === "buy" || transactionToDelete.type === "sell"
-                ? `${transactionToDelete.shares} shares at ${money(transactionToDelete.price)}`
-                : money(transactionToDelete.amount)}
-              . This cannot be undone.
-            </p>
-            <div className="confirm-actions">
-              <button
-                ref={deleteCancelRef}
-                className="secondary-button"
-                type="button"
-                onClick={closeDeleteDialog}
-              >
-                Cancel
-              </button>
-              <button className="danger-button" type="button" onClick={removeTransaction}>
-                Delete
-              </button>
-            </div>
-          </section>
-        </div>
+        <ConfirmDialog
+          title="Delete transaction?"
+          confirmLabel="Delete"
+          busy={isSaving}
+          errors={errors}
+          onConfirm={removeTransaction}
+          onCancel={closeConfirmDialog}
+        >
+          Delete the {transactionToDelete.type} transaction
+          {transactionToDelete.symbol && ` for ${transactionToDelete.symbol}`} dated{" "}
+          {dateLabel(transactionToDelete.date)}.{" "}
+          {transactionToDelete.type === "buy" || transactionToDelete.type === "sell"
+            ? `${transactionToDelete.shares} shares at ${money(transactionToDelete.price)}`
+            : money(transactionToDelete.amount)}
+          . This cannot be undone.
+        </ConfirmDialog>
+      )}
+      {pendingImport && (
+        <ConfirmDialog
+          title="Replace your ledger?"
+          confirmLabel="Replace ledger"
+          busy={isSaving}
+          errors={errors}
+          onConfirm={confirmImport}
+          onCancel={closeConfirmDialog}
+        >
+          The transactions in your ledger now ({transactions.length}) will be replaced by those in
+          this file ({pendingImport.length}). Export first if you want to keep a copy. This cannot
+          be undone.
+        </ConfirmDialog>
       )}
     </div>
   );

@@ -6,6 +6,14 @@ export type ParsedFinnhubQuote = {
   changePercent: number | null;
 };
 
+export function buildQuoteUrl(baseUrl: string, symbol: string, apiKey: string): URL {
+  // A leading slash here would drop the base path (/api/v1).
+  const url = new URL("quote", `${baseUrl.replace(/\/+$/, "")}/`);
+  url.searchParams.set("symbol", symbol);
+  url.searchParams.set("token", apiKey);
+  return url;
+}
+
 export function parseFinnhubQuote(value: unknown): ParsedFinnhubQuote | null {
   if (!value || typeof value !== "object") return null;
   const quote = value as FinnhubQuote;

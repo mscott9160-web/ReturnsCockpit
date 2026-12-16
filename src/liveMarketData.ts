@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isSupabaseConfigured, supabase } from "./supabase.ts";
+import { supabase } from "./supabase.ts";
 
 export type LivePriceStatus = "fresh" | "stale" | "unavailable";
 export type LivePriceSnapshot = {
@@ -12,6 +12,8 @@ export type LivePriceSnapshot = {
 };
 export type LiveMarketDataResponse = { data: LivePriceSnapshot[]; error: string | null };
 
+// Matches MAX_SYMBOLS in supabase/functions/market-data/index.ts.
+const maxSymbolsPerRequest = 25;
 const symbolPattern = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
 export function normalizeLiveSymbols(symbols: unknown): string[] {
@@ -45,17 +47,50 @@ const result = (data: LiveMarketDataResponse["data"], message: string): LiveMark
   error: message,
 });
 
+async function requestQuotes(
+  client: SupabaseClient,
+  symbols: string[],
+): Promise<LiveMarketDataResponse> {
+  const response = await client.functions.invoke("market-data", { body: { symbols } });
+  if (!response.error) return normalizeLiveResponse(response.data);
+  // Partial results arrive as HTTP 502, so the usable quotes are in the error's response body.
+  const context: unknown = response.error.context;
+  if (context instanceof Response) {
+    const body = normalizeLiveResponse(await context.json().catch(() => null));
+    if (body.data.length > 0) return body;
+  }
+  return result([], response.error.message);
+}
+
+export function describeQuoteProblem(response: LiveMarketDataResponse): string {
+  const missing = response.data
+    .filter((snapshot) => snapshot.status === "unavailable" || snapshot.price === null)
+    .map((snapshot) => snapshot.symbol);
+  const kept = "Previous or demo prices are kept where available and labeled.";
+  if (missing.length > 0) return `No live quote for ${missing.join(", ")}. ${kept}`;
+  return response.error
+    ? `Live prices could not be updated (${response.error.replace(/\.$/, "")}). ${kept}`
+    : "";
+}
+
 export async function fetchLiveMarketData(
-  symbols: unknown,
+  symbols: string[],
   client: SupabaseClient | null = supabase,
 ): Promise<LiveMarketDataResponse> {
-  let normalized: string[];
-  try {
-    normalized = normalizeLiveSymbols(symbols);
-  } catch (error) {
-    return result([], error instanceof Error ? error.message : "Symbols failed validation.");
-  }
-  if (!isSupabaseConfigured || !client)
+  const normalized = [...new Set(symbols.map((symbol) => symbol.trim().toUpperCase()))];
+  const valid = normalized.filter((symbol) => symbolPattern.test(symbol));
+  const malformed = normalized
+    .filter((symbol) => !symbolPattern.test(symbol))
+    .map((symbol): LivePriceSnapshot => ({
+      symbol,
+      price: null,
+      status: "unavailable",
+      source: "Returns Cockpit",
+      asOf: null,
+      reason: "Not a valid US-style ticker.",
+    }));
+  if (valid.length === 0) return result(malformed, "There are no valid tickers to request.");
+  if (!client)
     return result(
       [],
       "Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.",
@@ -63,7 +98,12 @@ export async function fetchLiveMarketData(
   const user = await client.auth.getUser();
   if (user.error) return result([], user.error.message);
   if (!user.data.user) return result([], "You must be authenticated to access live market data.");
-  const response = await client.functions.invoke("market-data", { body: { symbols: normalized } });
-  if (response.error) return result([], response.error.message);
-  return normalizeLiveResponse(response.data);
+  const batches: string[][] = [];
+  for (let start = 0; start < valid.length; start += maxSymbolsPerRequest)
+    batches.push(valid.slice(start, start + maxSymbolsPerRequest));
+  const responses = await Promise.all(batches.map((batch) => requestQuotes(client, batch)));
+  return {
+    data: [...malformed, ...responses.flatMap((response) => response.data)],
+    error: responses.find((response) => response.error)?.error ?? null,
+  };
 }
