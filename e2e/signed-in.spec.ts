@@ -12,13 +12,13 @@ import {
   test,
   trade,
 } from "./helpers.ts";
-import { createUser, password } from "./local-supabase.ts";
+import { createUser, emailLink, password } from "./local-supabase.ts";
 
 const transactionsApi = "**/rest/v1/transactions*";
 
-async function signIn(page: Page, email: string) {
+async function signIn(page: Page, email: string, secret = password) {
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password").fill(secret);
   await page.locator(".auth-submit").click();
   await expect(page.getByText("Signed in workspace")).toBeVisible();
 }
@@ -201,6 +201,29 @@ test("any priced ticker can be added and a missing price is not a loss", async (
   await expect(metric(page, "Portfolio value").first()).toHaveText("$400.00");
   await expect(metric(page, "Unrealized P/L").last()).toHaveText("+$100.00");
   await expect(page.locator(".unpriced-note")).toContainText("No price is available for KO");
+});
+
+test("a forgotten password can be reset from an email link", async ({ page }) => {
+  const { email } = await createUser();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Forgot your password?" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByRole("status")).toContainText("If that email has an account");
+
+  const link = await emailLink(email);
+  await page.goto(link);
+  await expect(page.getByText("Choose a new password.")).toBeVisible();
+  await expect(page.getByText("Signed in workspace")).toHaveCount(0);
+  await page.getByLabel("New password", { exact: true }).fill("a-different-password");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByText("Signed in workspace")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page, email, "a-different-password");
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(link);
+  await expect(page.getByRole("alert")).toContainText("expired or was already used");
 });
 
 test("signing out leaves nothing for the next user", async ({ page }) => {

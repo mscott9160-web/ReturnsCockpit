@@ -20,9 +20,14 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 
 ## Known limitations
 
+- **Quote provider:** the Finnhub plans listed on its pricing page are for personal use. Do not open the app to other people until a commercial license is in place.
 - **Tickers:** the local demo accepts NVDA, AAPL, MSFT, AMZN, TSLA, GOOGL, and V. Signed-in users can add any US-listed ticker that Finnhub can price. Tickers are checked when a buy is added, but not when a file is imported.
 - **Missing prices:** a holding without a price is shown as unavailable and left out of totals.
 - **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed are not flagged. They can show a misleading return, and an export of one is rejected on import.
+
+## Account emails
+
+Sign-up confirmation and password reset links return to the address the app was opened from. In the Supabase dashboard, under Authentication, URL Configuration, set the Site URL and add every address that serves the app to the redirect list, including `http://localhost:5173` for development. Otherwise the links open the wrong page.
 
 ## Supabase backend foundation
 
@@ -79,7 +84,7 @@ supabase secrets set MARKET_DATA_PROVIDER=finnhub FINNHUB_API_KEY=replace-me FIN
 
 The secret command uses a placeholder; replace `replace-me` with the real secret without committing it. The function requests one Finnhub `/quote` response per symbol, applies an eight-second timeout, maps invalid or zero quotes to `unavailable`, and keeps the other symbols in the response body.
 
-When `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured and a user is signed in, the dashboard requests one snapshot for every held symbol and watchlist symbol through `fetchLiveMarketData`. Live snapshots drive portfolio calculations, and each holding shows its price status, with source and quote time for live prices. A live quote is labeled stale once its timestamp is more than 24 hours old, which includes weekends and market holidays. When a symbol or a whole request fails, the last live value is kept, or the demo price if there is none, and an error is shown. Quotes load once the workspace has loaded, and again when the held and watched symbols change or the user presses Refresh quotes, which is limited to once a minute. Required server-side secrets are `MARKET_DATA_PROVIDER`, `FINNHUB_API_KEY`, and optionally `FINNHUB_API_BASE_URL`; the browser must never receive `FINNHUB_API_KEY`.
+When `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured and a user is signed in, the dashboard requests one snapshot for every held symbol and watchlist symbol through `fetchLiveMarketData`. Live snapshots drive portfolio calculations, and each holding shows its price status, with source and quote time for live prices. A live quote is labeled stale once its timestamp is more than 24 hours old, which includes weekends and market holidays. When a symbol or a whole request fails, the last live value is kept, or the demo price if there is none, and an error is shown. Quotes load once the workspace has loaded. When the held and watched symbols change, only symbols without a fresh quote are requested. Refresh quotes requests all of them and is limited to once a minute. The function checks that the caller is a signed-in user, so the public key alone cannot request quotes. Required server-side secrets are `MARKET_DATA_PROVIDER`, `FINNHUB_API_KEY`, and optionally `FINNHUB_API_BASE_URL`; the browser must never receive `FINNHUB_API_KEY`.
 
 ## Educational insights boundary
 

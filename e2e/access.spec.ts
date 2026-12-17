@@ -37,6 +37,17 @@ test("other users and anonymous visitors cannot read or change a workspace", asy
   expect((await request(owner.token, "GET", `${rest}transactions`)).data).toHaveLength(1);
 });
 
+test("quotes need a signed-in user, not just the public key", async () => {
+  const quote = (token: string) =>
+    request(token, "POST", "/functions/v1/market-data", { symbols: ["AAPL"] });
+  expect((await quote(anonKey)).status).toBe(401);
+  // The local stack has no provider key, so a signed-in request stops at "not configured".
+  const { token } = await createUser();
+  const signedIn = await quote(token);
+  expect(signedIn.status).toBe(503);
+  expect(signedIn.data.error).toContain("not configured");
+});
+
 test("an added member sees the workspace but cannot become an owner", async () => {
   const { owner, workspaceId } = await workspaceWithTransaction();
   const member = await createUser();

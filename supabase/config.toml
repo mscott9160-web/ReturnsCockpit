@@ -11,6 +11,12 @@ shadow_port = 55320
 
 [auth]
 site_url = "http://localhost:5173"
+# 4188 is the app server used by the browser tests.
+additional_redirect_urls = ["http://localhost:4188"]
+
+[local_smtp]
+enabled = true
+port = 55324
 
 [auth.email]
 enable_confirmations = false

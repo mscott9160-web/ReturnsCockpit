@@ -33,3 +33,4 @@
 [hidden] { display: none !important; }
 .workspace-error-actions { margin-top: 22px; }
 button:disabled { cursor: not-allowed; opacity: .6; }
+.auth-link { justify-self: center; border: 0; padding: 4px; background: none; color: var(--teal-dark); font-size: 12px; font-weight: 700; text-decoration: underline; cursor: pointer; }

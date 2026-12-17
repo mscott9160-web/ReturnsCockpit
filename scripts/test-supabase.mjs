@@ -6,7 +6,7 @@ const run = (args, options = {}) =>
   spawnSync("npx", args, { shell: process.platform === "win32", encoding: "utf8", ...options });
 const status = () => run(["supabase", "status", "-o", "env"]);
 const unused =
-  "studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,mailpit,supavisor,postgres-meta";
+  "studio,imgproxy,realtime,storage-api,logflare,vector,supavisor,postgres-meta";
 
 const alreadyRunning = status().status === 0;
 let exitCode = 1;
@@ -18,7 +18,7 @@ try {
     if (started.status !== 0) throw new Error(`Supabase did not start.\n${started.stderr}`);
   }
   const values = Object.fromEntries(
-    [...status().stdout.matchAll(/^(API_URL|ANON_KEY)="?([^"\r\n]*)"?/gm)].map((m) => [m[1], m[2]]),
+    [...status().stdout.matchAll(/^(API_URL|ANON_KEY|MAILPIT_URL)="?([^"\r\n]*)"?/gm)].map((m) => [m[1], m[2]]),
   );
   if (!values.API_URL || !values.ANON_KEY) throw new Error("Could not read the local Supabase URL.");
   exitCode =
@@ -28,6 +28,7 @@ try {
         ...process.env,
         E2E_SUPABASE_URL: values.API_URL,
         E2E_SUPABASE_ANON_KEY: values.ANON_KEY,
+        E2E_MAILPIT_URL: values.MAILPIT_URL ?? "http://127.0.0.1:55324",
       },
     }).status ?? 1;
 } catch (error) {
