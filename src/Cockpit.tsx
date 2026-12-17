@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { signOut } from "./auth";
 import { ActivityView } from "./components/ActivityView";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { Brand } from "./components/Brand";
 import { DeleteAccountDialog } from "./components/DeleteAccountDialog";
 import { OverviewView } from "./components/OverviewView";
 import { PortfolioView } from "./components/PortfolioView";
@@ -33,6 +34,7 @@ import {
   replaceWorkspaceTransactions,
 } from "./workspaceData";
 
+// These keep the app's former name so that data saved before the rename still loads.
 const storageKey = "returns-cockpit.transactions.v1";
 const watchlistStorageKey = "returns-cockpit.watchlist.v1";
 
@@ -132,7 +134,7 @@ export function Cockpit({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "returns-cockpit-transactions.json";
+    link.download = "foliorecap-transactions.json";
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -327,12 +329,7 @@ export function Cockpit({
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="Primary navigation">
-        <div className="brand">
-          <span className="brand-mark">R</span>
-          <span>
-            returns<span className="brand-accent">/</span>cockpit
-          </span>
-        </div>
+        <Brand />
         <div className="workspace-label">WORKSPACE</div>
         <nav>
           {["Overview", "Portfolio", "Watchlist", "Activity"].map((item) => (
@@ -352,8 +349,8 @@ export function Cockpit({
       </aside>
       <main className="main-content">
         <header className="topbar">
-          <div className="mobile-brand">
-            returns<span>/</span>cockpit
+          <div className="mobile-brand" role="img" aria-label="Foliorecap">
+            folio<span>/</span>recap
           </div>
           <div className="breadcrumb">
             Workspace <span>/</span> {activeNav}

@@ -39,6 +39,8 @@ test("a new user starts empty and old browser data is removed", async ({ page })
 
 test("sign-up requires confirming age and country", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("img", { name: "Foliorecap" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(/cockpit/i);
   const confirmation = page.getByRole("checkbox", { name: /18 or older and live in the United/ });
   await expect(confirmation).toHaveCount(0);
   await page.getByRole("button", { name: "Sign up" }).click();

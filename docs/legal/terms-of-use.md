@@ -4,11 +4,11 @@
 
 Effective date: [date]
 
-These terms are between you and [legal name] ("we"), which operates Returns Cockpit. By using the app you agree to them. [Lawyer: confirm how acceptance is recorded.]
+These terms are between you and [legal name] ("we"), which operates Foliorecap. By using the app you agree to them. [Lawyer: confirm how acceptance is recorded.]
 
 ## What the app does
 
-Returns Cockpit lets you record transactions by hand and shows calculations based on them, such as portfolio value and returns. It does not place trades, hold money or investments, or connect to a brokerage.
+Foliorecap lets you record transactions by hand and shows calculations based on them, such as portfolio value and returns. It does not place trades, hold money or investments, or connect to a brokerage.
 
 ## Not financial advice
 

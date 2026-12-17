@@ -117,7 +117,7 @@ export async function fetchLiveMarketData(
       symbol,
       price: null,
       status: "unavailable",
-      source: "Returns Cockpit",
+      source: "Foliorecap",
       asOf: null,
       reason: "Not a valid US-style ticker.",
     }));

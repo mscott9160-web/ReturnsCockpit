@@ -1,4 +1,6 @@
-# Returns Cockpit
+# Foliorecap
+
+Formerly Returns Cockpit. The repository, hosted projects, browser storage keys, and `Cockpit` component keep the old name.
 
 Portfolio-understanding web app: users record manual transactions (buy, sell, dividend, fee, deposit, withdrawal) and the app explains portfolio value and returns.
 

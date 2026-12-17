@@ -1,6 +1,6 @@
 # Supabase backend foundation
 
-This directory contains the initial database foundation for Returns Cockpit. The web app uses it when Supabase is configured and a user is signed in; otherwise the app runs as a local demo backed by localStorage. The schema is also suitable for a future Expo client.
+This directory contains the initial database foundation for Foliorecap. The web app uses it when Supabase is configured and a user is signed in; otherwise the app runs as a local demo backed by localStorage. The schema is also suitable for a future Expo client.
 
 ## Data-layer contract
 

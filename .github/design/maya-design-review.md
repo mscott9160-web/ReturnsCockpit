@@ -2,7 +2,7 @@
 
 ## Product Direction
 
-Keep the name **Returns Cockpit**. It is a clear portfolio-understanding workspace for beginner and experienced investors. Pair it with the descriptor:
+The name is **Foliorecap**, changed from Returns Cockpit on 2026-12-17 because other finance products use "Cockpit". It is a clear portfolio-understanding workspace for beginner and experienced investors. Pair it with the descriptor:
 
 > Understand your portfolio with clarity.
 
@@ -25,7 +25,7 @@ Keep serif headings for a thoughtful editorial feel and use a clean sans-serif f
 ## Required Improvements
 
 1. Remove corrupted or mojibake characters from navigation, statuses, activity rows, close controls, and delete controls.
-2. Remove leftover Vite starter CSS and keep one authoritative Returns Cockpit design-token system.
+2. Remove leftover Vite starter CSS and keep one authoritative Foliorecap design-token system.
 3. Make demo, fresh, stale, and unavailable data states prominent and understandable with source and timestamp context.
 4. Make transaction terminology and field behavior clear for buy, sell, dividend, fee, deposit, and withdrawal.
 5. Improve modal accessibility: visible focus, Escape-to-close, initial focus, focus restoration, and validation status.

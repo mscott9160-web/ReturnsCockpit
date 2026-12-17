@@ -4,7 +4,7 @@
 
 Effective date: [date]
 
-Returns Cockpit is operated by [legal name] ("we"), [address]. Contact: [email].
+Foliorecap is operated by [legal name] ("we"), [address]. Contact: [email].
 
 The app is offered only in the United States.
 
