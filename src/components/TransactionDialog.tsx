@@ -1,22 +1,54 @@
-import { useEffect, useRef } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent, RefObject } from "react";
+import { calculateHoldings, sellableShares, supportedTickers } from "../portfolio";
+import type { Transaction, TransactionType } from "../portfolio";
 import { FormErrors } from "./FormErrors";
+import { TickerInput } from "./TickerInput";
+
+export type TransactionStart = { type: TransactionType; symbol: string };
 
 export function TransactionDialog({
+  start,
+  transactions,
+  fallbackFocusRef,
   busy,
   errors,
   onSubmit,
   onClose,
 }: {
+  start: TransactionStart;
+  transactions: Transaction[];
+  fallbackFocusRef: RefObject<HTMLButtonElement | null>; // Used if the opening button is gone.
   busy: boolean;
   errors: string[];
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
 }) {
+  const [type, setType] = useState(start.type);
+  const [symbol, setSymbol] = useState(start.symbol);
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const typeRef = useRef<HTMLSelectElement>(null);
+  const sharesRef = useRef<HTMLInputElement>(null);
+  const startsFilledIn = start.symbol !== "";
   useEffect(() => {
-    typeRef.current?.focus();
-  }, []);
+    const opener = document.activeElement;
+    (startsFilledIn ? sharesRef : typeRef).current?.focus();
+    return () => {
+      if (opener instanceof HTMLButtonElement && opener.isConnected) opener.focus();
+      else fallbackFocusRef.current?.focus();
+    };
+  }, [startsFilledIn, fallbackFocusRef]);
+
+  const isTrade = type === "buy" || type === "sell";
+  const ticker = symbol.trim().toUpperCase();
+  const heldTickers = calculateHoldings(transactions).map((holding) => holding.symbol);
+  let tickerHint = isTrade ? `Supported: ${supportedTickers.join(", ")}.` : "";
+  if (type === "sell") {
+    if (heldTickers.length === 0) tickerHint = "You have no holdings to sell. Record a buy first.";
+    else if (supportedTickers.includes(ticker) && date)
+      tickerHint = `You can record a sale of up to ${sellableShares(transactions, ticker, date).toLocaleString("en-US", { maximumFractionDigits: 6 })} shares of ${ticker} on this date.`;
+    else tickerHint = `You hold: ${heldTickers.join(", ")}.`;
+  }
   useEffect(() => {
     if (busy) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -58,7 +90,12 @@ export function TransactionDialog({
         <form onSubmit={onSubmit}>
           <label>
             Type
-            <select ref={typeRef} name="type" defaultValue="buy">
+            <select
+              ref={typeRef}
+              name="type"
+              value={type}
+              onChange={(event) => setType(event.target.value as TransactionType)}
+            >
               <option value="buy">Buy</option>
               <option value="sell">Sell</option>
               <option value="dividend">Dividend</option>
@@ -70,15 +107,37 @@ export function TransactionDialog({
           <p className="muted">Buy and sell use shares and price. Cash events use amount.</p>
           <label>
             Ticker
-            <input name="symbol" placeholder="AAPL" />
+            <TickerInput
+              name="symbol"
+              placeholder="AAPL"
+              symbols={type === "sell" ? heldTickers : supportedTickers}
+              value={symbol}
+              onChange={(event) => setSymbol(event.target.value)}
+              aria-describedby="ticker-hint"
+            />
           </label>
+          <p className="muted" id="ticker-hint" aria-live="polite">
+            {tickerHint}
+          </p>
           <label>
             Date
-            <input name="date" type="date" defaultValue={new Date().toISOString().slice(0, 10)} />
+            <input
+              name="date"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
           </label>
           <label>
             Shares
-            <input name="shares" type="number" min="0" step="any" placeholder="10" />
+            <input
+              ref={sharesRef}
+              name="shares"
+              type="number"
+              min="0"
+              step="any"
+              placeholder="10"
+            />
           </label>
           <label>
             Price per share

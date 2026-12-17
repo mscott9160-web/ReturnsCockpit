@@ -7,6 +7,7 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { OverviewView } from "./components/OverviewView";
 import { PortfolioView } from "./components/PortfolioView";
 import { TransactionDialog } from "./components/TransactionDialog";
+import type { TransactionStart } from "./components/TransactionDialog";
 import { WatchlistView } from "./components/WatchlistView";
 import { defaultWatchlist, initialTransactions } from "./demoData";
 import { dateLabel, money } from "./format";
@@ -46,7 +47,7 @@ export function Cockpit({ session }: { session: Session | null }) {
     const saved = localStorage.getItem(storageKey);
     return sortByDate<Transaction>(saved ? JSON.parse(saved) : initialTransactions);
   });
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [transactionStart, setTransactionStart] = useState<TransactionStart | null>(null);
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
   const addTransactionButtonRef = useRef<HTMLButtonElement>(null);
   const [pendingImport, setPendingImport] = useState<Transaction[] | null>(null);
@@ -63,10 +64,14 @@ export function Cockpit({ session }: { session: Session | null }) {
     message: string;
   } | null>(null);
   const closeTransactionModal = () => {
-    setIsModalOpen(false);
+    setTransactionStart(null);
     setErrors([]);
-    addTransactionButtonRef.current?.focus();
   };
+  const openTransactionModal = (start: TransactionStart) => {
+    setErrors([]);
+    setTransactionStart(start);
+  };
+  const recordSale = (symbol: string) => openTransactionModal({ type: "sell", symbol });
   const closeConfirmDialog = () => {
     setTransactionToDelete(null);
     setPendingImport(null);
@@ -393,10 +398,7 @@ export function Cockpit({ session }: { session: Session | null }) {
               ref={addTransactionButtonRef}
               className="primary-button"
               type="button"
-              onClick={() => {
-                setErrors([]);
-                setIsModalOpen(true);
-              }}
+              onClick={() => openTransactionModal({ type: "buy", symbol: "" })}
             >
               <span aria-hidden="true">+</span> Add transaction
             </button>
@@ -405,12 +407,17 @@ export function Cockpit({ session }: { session: Session | null }) {
             <OverviewView
               summary={summary}
               priceSnapshots={priceSnapshots}
+              onRecordSale={recordSale}
               transactions={transactions}
               onDelete={requestDelete}
             />
           )}
           {activeNav === "Portfolio" && (
-            <PortfolioView summary={summary} priceSnapshots={priceSnapshots} />
+            <PortfolioView
+              summary={summary}
+              priceSnapshots={priceSnapshots}
+              onRecordSale={recordSale}
+            />
           )}
           {activeNav === "Watchlist" && (
             <WatchlistView
@@ -432,8 +439,11 @@ export function Cockpit({ session }: { session: Session | null }) {
           )}
         </div>
       </main>
-      {isModalOpen && (
+      {transactionStart && (
         <TransactionDialog
+          start={transactionStart}
+          transactions={transactions}
+          fallbackFocusRef={addTransactionButtonRef}
           busy={isSaving}
           errors={errors}
           onSubmit={addTransaction}

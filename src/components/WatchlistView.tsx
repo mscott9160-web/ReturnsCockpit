@@ -1,5 +1,7 @@
 import type { FormEvent } from "react";
 import { colors, names } from "../format";
+import { supportedTickers } from "../portfolio";
+import { TickerInput } from "./TickerInput";
 
 export function WatchlistView({
   watchlist,
@@ -26,7 +28,8 @@ export function WatchlistView({
       <form onSubmit={onSubmit}>
         <label>
           Ticker
-          <input
+          <TickerInput
+            symbols={supportedTickers.filter((symbol) => !watchlist.includes(symbol))}
             value={input}
             onChange={(event) => onInputChange(event.target.value)}
             placeholder="Add symbol"

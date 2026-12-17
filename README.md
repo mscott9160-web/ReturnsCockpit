@@ -20,6 +20,7 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 
 ## Known limitations
 
+- **Seven tickers only:** buys and sells accept NVDA, AAPL, MSFT, AMZN, TSLA, GOOGL, and V.
 - **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed are not flagged. They can show a misleading return, and an export of one is rejected on import.
 
 ## Supabase backend foundation

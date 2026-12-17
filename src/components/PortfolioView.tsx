@@ -7,9 +7,11 @@ import type { calculateReturns } from "../portfolio";
 export function PortfolioView({
   summary,
   priceSnapshots,
+  onRecordSale,
 }: {
   summary: ReturnType<typeof calculateReturns>;
   priceSnapshots: PriceSnapshotMap;
+  onRecordSale: (symbol: string) => void;
 }) {
   const allocation = calculateAllocation(summary.holdings);
   return (
@@ -42,6 +44,7 @@ export function PortfolioView({
               <th>Shares</th>
               <th>Market value</th>
               <th>Unrealized</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>
@@ -57,6 +60,16 @@ export function PortfolioView({
                 </td>
                 <td className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}>
                   {signedMoney(holding.unrealized)}
+                </td>
+                <td>
+                  <button
+                    className="secondary-button row-action"
+                    type="button"
+                    onClick={() => onRecordSale(holding.symbol)}
+                    aria-label={`Record sale of ${holding.symbol}`}
+                  >
+                    Record sale
+                  </button>
                 </td>
               </tr>
             ))}

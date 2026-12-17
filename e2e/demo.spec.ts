@@ -74,6 +74,44 @@ test("a buy needed by a later sale cannot be deleted", async ({ page }) => {
   await expect(ledgerRows(page)).toHaveCount(0);
 });
 
+test("a sale can be recorded from a holding", async ({ page }) => {
+  await importLedger(page, [
+    trade(1, "buy", "2026-01-10", 10, 100),
+    trade(2, "buy", "2026-01-10", 3, 100, "V"),
+  ]);
+  await openView(page, "Portfolio");
+  const record = page.getByRole("button", { name: "Record sale of MSFT" });
+  await record.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Type")).toHaveValue("sell");
+  await expect(dialog.getByLabel("Ticker")).toHaveValue("MSFT");
+  await expect(dialog.getByLabel("Shares")).toBeFocused();
+  await expect(dialog).toContainText("sale of up to 10 shares of MSFT");
+  await dialog.getByLabel("Date").fill("2026-01-09");
+  await expect(dialog).toContainText("sale of up to 0 shares of MSFT");
+  await page.keyboard.press("Escape");
+  await expect(record).toBeFocused();
+
+  await record.click();
+  await fillTrade(page, { type: "sell", symbol: "MSFT", shares: 10, price: 120 });
+  await expect(dialog).toHaveCount(0);
+  await expect(record).toHaveCount(0);
+  // The button that opened the dialog is gone, so focus moves to a sensible place.
+  await expect(page.getByRole("button", { name: "Add transaction" })).toBeFocused();
+});
+
+test("tickers are suggested by symbol and company name", async ({ page }) => {
+  await importLedger(page, [trade(1, "buy", "2026-01-10", 10, 100)]);
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const dialog = page.getByRole("dialog");
+  const options = dialog.locator("datalist option");
+  await expect(options).toHaveCount(7);
+  await expect(dialog.locator('option[value="AAPL"]')).toHaveText("Apple Inc.");
+  await dialog.getByLabel("Type").selectOption("sell");
+  await expect(options).toHaveText(["Microsoft Corporation"]);
+  await expect(dialog).toContainText("You hold: MSFT.");
+});
+
 test("a half-typed watchlist symbol survives changing pages", async ({ page }) => {
   await openView(page, "Watchlist");
   await page.getByLabel("Ticker").fill("NF");
