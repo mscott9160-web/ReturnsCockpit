@@ -10,7 +10,7 @@ import { TransactionDialog } from "./components/TransactionDialog";
 import type { TransactionStart } from "./components/TransactionDialog";
 import { WatchlistView } from "./components/WatchlistView";
 import { defaultWatchlist, initialTransactions } from "./demoData";
-import { dateLabel, money } from "./format";
+import { dateLabel, greeting, initials, money } from "./format";
 import { checkTicker } from "./liveMarketData";
 import { effectiveStatus, summarizePrices } from "./marketData";
 import {
@@ -370,7 +370,7 @@ export function Cockpit({ session }: { session: Session | null }) {
               !
             </button>
             <button className="avatar avatar-small" aria-label="Open profile menu" type="button">
-              JM
+              {initials(session?.user.email)}
             </button>
           </div>
         </header>
@@ -393,7 +393,7 @@ export function Cockpit({ session }: { session: Session | null }) {
                   {quotesLoading ? "Loading quotes..." : priceSummary.label}
                 </span>
               </p>
-              <h1>Good morning, Jordan.</h1>
+              <h1>{greeting()}</h1>
               <p className="muted">Here is your portfolio at a glance.</p>
               <p className="price-note">
                 {priceSummary.label}. {priceSummary.detail}{" "}

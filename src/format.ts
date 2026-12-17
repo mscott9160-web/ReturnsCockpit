@@ -23,5 +23,19 @@ export const signedMoneyOrUnavailable = (value: number | null) =>
   value === null ? "Unavailable" : signedMoney(value);
 export const gainClass = (value: number | null) =>
   value === null ? undefined : value >= 0 ? "positive-text" : "negative-text";
+export const greeting = (now = new Date()) => {
+  const hour = now.getHours();
+  if (hour >= 5 && hour < 12) return "Good morning.";
+  return hour >= 12 && hour < 17 ? "Good afternoon." : "Good evening.";
+};
+// Up to two letters from the part of the email before the @. "D" marks the local demo.
+export const initials = (email: string | undefined) => {
+  if (!email) return "D";
+  const parts = email.split("@")[0].match(/[a-z]+/gi) ?? ["?"];
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+};
 export const dateLabel = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
