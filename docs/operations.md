@@ -68,7 +68,11 @@ These files hold users' financial records and account details. Keep them encrypt
 | A key was exposed | Where it was used | Replace it at the provider, then run `supabase secrets set` |
 | Someone saw another user's data | Supabase logs | Take sign-in offline, keep the logs, and contact the lawyer about notifying users |
 
-If the app fails while drawing a page, users see "Something went wrong" with a reload button instead of a blank page. The error is written only to that browser's console. There is no automatic error reporting yet, so problems are found only when someone reports them.
+If the app fails while drawing a page, users see "Something went wrong" with a reload button instead of a blank page. The error is also sent to Sentry, once `VITE_SENTRY_DSN` is set (see [Hosting](../README.md#hosting)).
+
+`src/errorReporting.ts` decides what a report contains. Before sending, it removes email addresses, numbers, ticker-like words, identifiers, and anything after `?` or `#` in addresses. Click trails, sessions, tracing, and screen recording are off. Errors that do not stop the app, such as a failed save, are not reported. Keep these settings when upgrading the SDK, and check what is sent with the test in `src/errorReporting.test.ts`.
+
+In the Sentry project settings, under Security & Privacy, turn on the data scrubber and **Prevent Storing of IP Addresses**.
 
 ## Capacity
 

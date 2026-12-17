@@ -15,6 +15,7 @@ The descriptions of what the app stores and sends were checked against the code 
 - The host and email service, and the region of the Supabase project.
 - How long Supabase keeps logs and backups on the chosen plan.
 - The quote provider. Its license may require extra terms or attribution.
+- The Sentry data region and plan, and whether it stores IP addresses.
 
 ## Questions for the lawyer
 
