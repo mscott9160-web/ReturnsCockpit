@@ -97,6 +97,34 @@ test("gain and loss text is readable on light and dark cards", async ({ page }) 
   expect(await lowestContrast()).toBeGreaterThanOrEqual(4.5);
 });
 
+test("every view fits from phone to desktop, with readable menu labels", async ({ page }) => {
+  const tooWide = () =>
+    page
+      .locator(".metric-card, .panel, .page-heading, .topbar, .nav-item, .table-wrap")
+      .evaluateAll((elements) =>
+        elements
+          .filter((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            // Wider than the window, or text wider than its own box. Tables scroll on purpose.
+            const spills =
+              !element.matches(".table-wrap, .panel") &&
+              element.scrollWidth > element.clientWidth + 1;
+            return left < -1 || right > window.innerWidth + 1 || spills;
+          })
+          .map((element) => element.className),
+      );
+  for (const view of ["Overview", "Portfolio", "Watchlist", "Activity"]) {
+    await openView(page, view);
+    for (const width of [320, 390, 600, 640, 760, 860, 900, 960, 1040, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await tooWide(), `${view} at ${width}px`).toEqual([]);
+      const item = page.getByRole("navigation").getByRole("button", { name: view });
+      const size = await item.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+      expect(size, `${view} menu label at ${width}px`).toBeGreaterThanOrEqual(10);
+    }
+  }
+});
+
 test("demo prices are labeled", async ({ page }) => {
   await expect(page.locator(".market-status")).toContainText("Demo prices");
   for (const row of await page.locator("tbody tr").all()) await expect(row).toContainText(/demo/i);
