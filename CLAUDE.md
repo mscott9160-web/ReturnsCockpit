@@ -25,11 +25,15 @@ Tests use Node's built-in runner with `--experimental-strip-types`, not Vitest. 
 
 - Use `node:test` and `node:assert/strict`. Test files are `src/*.test.ts`; nested folders are not picked up.
 - Modules reached by tests need explicit `.ts` extensions on runtime imports. Type-only imports are erased.
-- No JSX, DOM, or Vite env in tests. Put testable logic in plain `.ts` modules, not in `App.tsx`.
+- No JSX, DOM, or Vite env in tests. Put testable logic in plain `.ts` modules, not in components.
 
 ## Code map
 
-- `src/App.tsx`: the whole UI, including auth screen, state, effects, and dialogs.
+- `src/App.tsx`: session gate. Shows the sign-in screen or `Cockpit`, keyed by user id.
+- `src/Cockpit.tsx`: workspace state, loading, saving, and page layout.
+- `src/useLiveQuotes.ts`: quote requests, errors, and refresh cooldown.
+- `src/components/`: the four views, dialogs, and sign-in screen. Views get data and callbacks as props.
+- `src/format.ts`, `src/demoData.ts`: display formatting and the demo ledger.
 - `src/portfolio.ts`: pure calculations, validation, and ledger parse/serialize.
 - `src/insights.ts`: deterministic educational observations.
 - `src/marketData.ts`: `PriceSnapshot` contract, demo provider, live-over-demo merge.
@@ -58,4 +62,4 @@ Authority: `.github/design/maya-design-review.md` (palette, required states, def
 
 Auth, workspace persistence, and live quote states are connected. Known defects are listed under "Known limitations" in `README.md`; update both when one is fixed.
 
-Candidate next slices: (A) design-state gaps, (B) split `App.tsx`, (C) RLS and state-derivation tests, (D) live-quote hardening.
+Candidate next slices: (A) design-state gaps, (C) automated RLS and browser tests.

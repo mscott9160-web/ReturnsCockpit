@@ -1,0 +1,153 @@
+import { colors, money, names, signedMoney } from "../format";
+import { buildInsights, calculateAllocation } from "../insights";
+import { priceLabel } from "../marketData";
+import type { PriceSnapshotMap } from "../marketData";
+import type { calculateReturns, Transaction } from "../portfolio";
+import { ActivityList } from "./ActivityList";
+
+export function OverviewView({
+  summary,
+  priceSnapshots,
+  transactions,
+  onDelete,
+}: {
+  summary: ReturnType<typeof calculateReturns>;
+  priceSnapshots: PriceSnapshotMap;
+  transactions: Transaction[];
+  onDelete: (transaction: Transaction) => void;
+}) {
+  const allocation = calculateAllocation(summary.holdings);
+  const insights = buildInsights(summary.holdings, {
+    realized: summary.realized,
+    unrealized: summary.unrealized,
+    dividends: summary.dividends,
+  });
+  return (
+    <>
+      <section className="metric-grid" aria-label="Portfolio summary">
+        <article className="metric-card featured">
+          <p>
+            Portfolio value <span className="trend">+</span>
+          </p>
+          <strong>{money(summary.marketValue)}</strong>
+          <span className="metric-foot positive-text">
+            {signedMoney(summary.totalReturn)} <small>total return</small>
+          </span>
+        </article>
+        <article className="metric-card">
+          <p>Total return</p>
+          <strong className="teal-text">{signedMoney(summary.totalReturn)}</strong>
+          <span className="metric-foot">Realized + unrealized + dividends</span>
+        </article>
+        <article className="metric-card">
+          <p>Unrealized P/L</p>
+          <strong>{signedMoney(summary.unrealized)}</strong>
+          <span className="metric-foot">Across open positions</span>
+        </article>
+        <article className="metric-card">
+          <p>Realized P/L</p>
+          <strong>{signedMoney(summary.realized)}</strong>
+          <span className="metric-foot">Closed positions</span>
+        </article>
+      </section>
+      <section className="panel insight-panel">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">EDUCATIONAL VIEW</p>
+            <h2>Portfolio insights</h2>
+          </div>
+          <span className="panel-note">Observations, not recommendations</span>
+        </div>
+        <div className="insight-grid">
+          {insights.map((insight) => (
+            <article
+              className={`insight-card ${insight.severity}`}
+              key={`${insight.category}-${insight.title}`}
+            >
+              <span className="insight-label">{insight.category}</span>
+              <strong>{insight.title}</strong>
+              <p>{insight.explanation}</p>
+              <small>
+                {insight.input}:{" "}
+                {insight.category === "concentration"
+                  ? `${(insight.value * 100).toFixed(1)}%`
+                  : money(insight.value)}
+              </small>
+            </article>
+          ))}
+        </div>
+        <div className="allocation-list">
+          <strong>Allocation by current market value</strong>
+          {allocation.map((item) => (
+            <div className="allocation-row" key={item.symbol}>
+              <span>
+                <i style={{ background: colors[item.symbol] || "#7fc2ae" }} />
+                {item.symbol}
+              </span>
+              <span>
+                {(item.percentage * 100).toFixed(1)}% - {money(item.marketValue)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel holdings-panel">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">YOUR POSITIONS</p>
+            <h2>Current holdings</h2>
+          </div>
+          <span className="panel-note">{summary.holdings.length} positions</span>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Shares</th>
+                <th>Avg. cost</th>
+                <th>Market value</th>
+                <th>Unrealized</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.holdings.map((holding) => (
+                <tr key={holding.symbol}>
+                  <td>
+                    <span
+                      className="stock-dot"
+                      style={{ background: colors[holding.symbol] || "#7fc2ae" }}
+                    >
+                      {holding.symbol.slice(0, 1)}
+                    </span>
+                    <strong>{holding.symbol}</strong>
+                    <small>{names[holding.symbol] || `${holding.symbol} position`}</small>
+                  </td>
+                  <td>{holding.shares.toLocaleString()} shares</td>
+                  <td>{money(holding.averageCost)}</td>
+                  <td>
+                    <strong>{money(holding.marketValue)}</strong>
+                    <small>{priceLabel(priceSnapshots[holding.symbol])}</small>
+                  </td>
+                  <td className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}>
+                    {signedMoney(holding.unrealized)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="panel activity-panel">
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">LEDGER</p>
+            <h2>Recent activity</h2>
+          </div>
+          <span className="panel-note">{transactions.length} transactions</span>
+        </div>
+        <ActivityList transactions={transactions} limit={5} onDelete={onDelete} />
+      </section>
+    </>
+  );
+}
