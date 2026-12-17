@@ -1,4 +1,12 @@
-import { colors, money, names, signedMoney } from "../format";
+import {
+  colors,
+  gainClass,
+  money,
+  moneyOrUnavailable,
+  names,
+  signedMoney,
+  signedMoneyOrUnavailable,
+} from "../format";
 import { buildInsights, calculateAllocation } from "../insights";
 import { priceLabel } from "../marketData";
 import type { PriceSnapshotMap } from "../marketData";
@@ -24,14 +32,22 @@ export function OverviewView({
     unrealized: summary.unrealized,
     dividends: summary.dividends,
   });
+  const nonePriced = summary.unpriced.length > 0 && allocation.length === 0;
   return (
     <>
+      {summary.unpriced.length > 0 && (
+        <p className="unpriced-note">
+          <strong>Totals are incomplete.</strong> No price is available for{" "}
+          {summary.unpriced.join(", ")}, so market value, unrealized return, and total return leave{" "}
+          {summary.unpriced.length === 1 ? "it" : "them"} out.
+        </p>
+      )}
       <section className="metric-grid" aria-label="Portfolio summary">
         <article className="metric-card featured">
           <p>
             Portfolio value <span className="trend">+</span>
           </p>
-          <strong>{money(summary.marketValue)}</strong>
+          <strong>{moneyOrUnavailable(nonePriced ? null : summary.marketValue)}</strong>
           <span className="metric-foot positive-text">
             {signedMoney(summary.totalReturn)} <small>total return</small>
           </span>
@@ -43,7 +59,7 @@ export function OverviewView({
         </article>
         <article className="metric-card">
           <p>Unrealized P/L</p>
-          <strong>{signedMoney(summary.unrealized)}</strong>
+          <strong>{signedMoneyOrUnavailable(nonePriced ? null : summary.unrealized)}</strong>
           <span className="metric-foot">Across open positions</span>
         </article>
         <article className="metric-card">
@@ -129,11 +145,11 @@ export function OverviewView({
                   <td>{holding.shares.toLocaleString()} shares</td>
                   <td>{money(holding.averageCost)}</td>
                   <td>
-                    <strong>{money(holding.marketValue)}</strong>
+                    <strong>{moneyOrUnavailable(holding.marketValue)}</strong>
                     <small>{priceLabel(priceSnapshots[holding.symbol])}</small>
                   </td>
-                  <td className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}>
-                    {signedMoney(holding.unrealized)}
+                  <td className={gainClass(holding.unrealized)}>
+                    {signedMoneyOrUnavailable(holding.unrealized)}
                   </td>
                   <td>
                     <button

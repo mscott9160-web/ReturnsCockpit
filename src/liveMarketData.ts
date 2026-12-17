@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { effectiveStatus, tickerPattern } from "./marketData.ts";
+import type { PriceSnapshotMap } from "./marketData.ts";
 import { supabase } from "./supabase.ts";
 
 export type LivePriceStatus = "fresh" | "stale" | "unavailable";
@@ -14,14 +16,13 @@ export type LiveMarketDataResponse = { data: LivePriceSnapshot[]; error: string 
 
 // Matches MAX_SYMBOLS in supabase/functions/market-data/index.ts.
 const maxSymbolsPerRequest = 25;
-const symbolPattern = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
 export function normalizeLiveSymbols(symbols: unknown): string[] {
   if (!Array.isArray(symbols)) throw new Error("Symbols must be an array.");
   const normalized = symbols.map((symbol) =>
     typeof symbol === "string" ? symbol.trim().toUpperCase() : "",
   );
-  if (normalized.length === 0 || normalized.some((symbol) => !symbolPattern.test(symbol)))
+  if (normalized.length === 0 || normalized.some((symbol) => !tickerPattern.test(symbol)))
     throw new Error("Each symbol must be a valid uppercase US-style ticker.");
   return [...new Set(normalized)];
 }
@@ -62,6 +63,37 @@ async function requestQuotes(
   return result([], response.error.message);
 }
 
+// Skips symbols that already have a fresh quote, because each one uses a provider request.
+export function symbolsToRequest(
+  symbols: string[],
+  snapshots: PriceSnapshotMap,
+  refreshAll: boolean,
+  now = Date.now(),
+): string[] {
+  return refreshAll
+    ? symbols
+    : symbols.filter((symbol) => effectiveStatus(snapshots[symbol], now) !== "fresh");
+}
+
+// Confirms that a ticker can be priced before it is saved for the first time.
+export async function checkTicker(
+  symbol: string,
+  fetchQuotes: (symbols: string[]) => Promise<LiveMarketDataResponse> = fetchLiveMarketData,
+): Promise<{ snapshot: LivePriceSnapshot | null; error: string | null }> {
+  const response = await fetchQuotes([symbol]).catch(() => null);
+  const snapshot = response?.data.find((item) => item.symbol === symbol);
+  if (snapshot && typeof snapshot.price === "number") return { snapshot, error: null };
+  // These reasons are written by supabase/functions/market-data/index.ts. HTTP 403 means the
+  // provider plan does not cover the symbol.
+  const notPriced = ["Finnhub returned no usable quote.", "Provider returned HTTP 403."];
+  return {
+    snapshot: null,
+    error: notPriced.includes(snapshot?.reason ?? "")
+      ? `No price is available for ${symbol}. Check the ticker. Only US-listed stocks can be added.`
+      : `Could not check ${symbol} right now, so nothing was saved. Try again in a minute.`,
+  };
+}
+
 export function describeQuoteProblem(response: LiveMarketDataResponse): string {
   const missing = response.data
     .filter((snapshot) => snapshot.status === "unavailable" || snapshot.price === null)
@@ -78,9 +110,9 @@ export async function fetchLiveMarketData(
   client: SupabaseClient | null = supabase,
 ): Promise<LiveMarketDataResponse> {
   const normalized = [...new Set(symbols.map((symbol) => symbol.trim().toUpperCase()))];
-  const valid = normalized.filter((symbol) => symbolPattern.test(symbol));
+  const valid = normalized.filter((symbol) => tickerPattern.test(symbol));
   const malformed = normalized
-    .filter((symbol) => !symbolPattern.test(symbol))
+    .filter((symbol) => !tickerPattern.test(symbol))
     .map((symbol): LivePriceSnapshot => ({
       symbol,
       price: null,

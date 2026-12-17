@@ -11,15 +11,16 @@ export type Transaction = {
   fees: number;
 };
 
-import { demoPrices } from "./marketData.ts";
+import { demoPrices, tickerPattern } from "./marketData.ts";
 import type { PriceSnapshotMap } from "./marketData.ts";
 
 export type Holding = {
   symbol: string;
   shares: number;
   averageCost: number;
-  marketValue: number;
-  unrealized: number;
+  // Null when no price is available, so a missing price never looks like a loss.
+  marketValue: number | null;
+  unrealized: number | null;
 };
 
 export const prices = demoPrices;
@@ -37,7 +38,7 @@ export function serializeTransactions(transactions: Transaction[]): string {
   return JSON.stringify({ version: 1, transactions }, null, 2);
 }
 
-export function parseTransactions(input: string): Transaction[] {
+export function parseTransactions(input: string, anyTicker = false): Transaction[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(input);
@@ -90,7 +91,7 @@ export function parseTransactions(input: string): Transaction[] {
   // to the position in the file.
   const transactions: Transaction[] = [];
   for (const { transaction, position } of sortByDate(rows)) {
-    const validationErrors = validateTransaction(transaction, transactions);
+    const validationErrors = validateTransaction(transaction, transactions, anyTicker);
     if (validationErrors.length)
       throw new Error(`Transaction ${position}: ${validationErrors.join(" ")}`);
     transactions.push(transaction);
@@ -144,17 +145,23 @@ export function findSaleNeedingBuy(transactions: Transaction[], id: number): Tra
   return null;
 }
 
+// Pass anyTicker when live prices are available. The local demo only has prices for a few tickers.
 export function validateTransaction(
   draft: TransactionDraft,
   existingTransactions: Transaction[] = [],
+  anyTicker = false,
 ): string[] {
   const errors: string[] = [];
   if (!draft.type) errors.push("Choose a transaction type.");
   if (!draft.date) errors.push("Choose a transaction date.");
   else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date))
     errors.push("Use the YYYY-MM-DD format for the transaction date.");
-  if (["buy", "sell"].includes(draft.type) && !prices[draft.symbol])
-    errors.push(`Use a supported ticker for a buy or sell: ${supportedTickers.join(", ")}.`);
+  if (["buy", "sell"].includes(draft.type)) {
+    if (anyTicker && !tickerPattern.test(draft.symbol))
+      errors.push("Enter a valid US-style ticker for a buy or sell, such as AAPL.");
+    if (!anyTicker && !supportedTickers.includes(draft.symbol))
+      errors.push(`Use a supported ticker for a buy or sell: ${supportedTickers.join(", ")}.`);
+  }
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.shares) || draft.shares <= 0))
     errors.push("Shares must be greater than zero for a buy or sell.");
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.price) || draft.price <= 0))
@@ -200,13 +207,14 @@ export function calculateHoldings(
   return [...values.entries()]
     .filter(([, value]) => value.shares > 0.000001)
     .map(([symbol, value]) => {
-      const marketValue = value.shares * (priceFor(symbol, priceMap) ?? 0);
+      const price = priceFor(symbol, priceMap);
+      const marketValue = price === null ? null : value.shares * price;
       return {
         symbol,
         shares: value.shares,
         averageCost: value.cost / value.shares,
         marketValue,
-        unrealized: marketValue - value.cost,
+        unrealized: marketValue === null ? null : marketValue - value.cost,
       };
     });
 }
@@ -240,10 +248,14 @@ export function calculateReturns(transactions: Transaction[], priceMap: PriceMap
     }
   });
 
-  const unrealized = holdings.reduce((sum, holding) => sum + holding.unrealized, 0);
+  const unrealized = holdings.reduce((sum, holding) => sum + (holding.unrealized ?? 0), 0);
   return {
     holdings,
-    marketValue: holdings.reduce((sum, holding) => sum + holding.marketValue, 0),
+    // Holdings without a price. The totals below leave them out.
+    unpriced: holdings
+      .filter((holding) => holding.marketValue === null)
+      .map((holding) => holding.symbol),
+    marketValue: holdings.reduce((sum, holding) => sum + (holding.marketValue ?? 0), 0),
     realized,
     unrealized,
     dividends,

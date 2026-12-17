@@ -10,6 +10,7 @@ export type TransactionStart = { type: TransactionType; symbol: string };
 export function TransactionDialog({
   start,
   transactions,
+  anyTicker,
   fallbackFocusRef,
   busy,
   errors,
@@ -18,6 +19,7 @@ export function TransactionDialog({
 }: {
   start: TransactionStart;
   transactions: Transaction[];
+  anyTicker: boolean;
   fallbackFocusRef: RefObject<HTMLButtonElement | null>; // Used if the opening button is gone.
   busy: boolean;
   errors: string[];
@@ -42,10 +44,18 @@ export function TransactionDialog({
   const isTrade = type === "buy" || type === "sell";
   const ticker = symbol.trim().toUpperCase();
   const heldTickers = calculateHoldings(transactions).map((holding) => holding.symbol);
-  let tickerHint = isTrade ? `Supported: ${supportedTickers.join(", ")}.` : "";
+  const recordedTickers = transactions.map((transaction) => transaction.symbol).filter(Boolean);
+  const buyTickers = anyTicker
+    ? [...new Set([...supportedTickers, ...recordedTickers])]
+    : supportedTickers;
+  let tickerHint = "";
+  if (isTrade)
+    tickerHint = anyTicker
+      ? "Enter any US-listed ticker. New ones are checked for a price when you save."
+      : `Supported: ${supportedTickers.join(", ")}.`;
   if (type === "sell") {
     if (heldTickers.length === 0) tickerHint = "You have no holdings to sell. Record a buy first.";
-    else if (supportedTickers.includes(ticker) && date)
+    else if (recordedTickers.includes(ticker) && date)
       tickerHint = `You can record a sale of up to ${sellableShares(transactions, ticker, date).toLocaleString("en-US", { maximumFractionDigits: 6 })} shares of ${ticker} on this date.`;
     else tickerHint = `You hold: ${heldTickers.join(", ")}.`;
   }
@@ -110,7 +120,7 @@ export function TransactionDialog({
             <TickerInput
               name="symbol"
               placeholder="AAPL"
-              symbols={type === "sell" ? heldTickers : supportedTickers}
+              symbols={type === "sell" ? heldTickers : buyTickers}
               value={symbol}
               onChange={(event) => setSymbol(event.target.value)}
               aria-describedby="ticker-hint"

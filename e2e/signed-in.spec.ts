@@ -149,6 +149,60 @@ test("a quote problem is shown and refreshing starts a cooldown", async ({ page 
   await expect(page.locator(".auth-inline-error")).toBeVisible();
 });
 
+test("any priced ticker can be added and a missing price is not a loss", async ({ page }) => {
+  const { email } = await createUser();
+  const requested: string[] = [];
+  let quotes: Record<string, number> = { KO: 60 };
+  await page.route("**/functions/v1/market-data", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    const { symbols } = route.request().postDataJSON() as { symbols: string[] };
+    requested.push(...symbols);
+    const data = symbols.map((symbol) => ({
+      symbol,
+      price: quotes[symbol] ?? null,
+      status: quotes[symbol] ? "fresh" : "unavailable",
+      source: "Finnhub",
+      asOf: quotes[symbol] ? new Date().toISOString() : null,
+      reason: quotes[symbol] ? undefined : "Finnhub returned no usable quote.",
+    }));
+    const missing = data.some((item) => item.price === null);
+    await route.fulfill({
+      status: missing ? 502 : 200,
+      headers: { "access-control-allow-origin": "*" },
+      json: { data, error: missing ? "Provider returned a partial response." : null },
+    });
+  });
+  await page.goto("/");
+  await signIn(page, email);
+
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const buy = { type: "buy", date: "2026-01-05", shares: 2, price: 50 };
+  await fillTrade(page, { ...buy, symbol: "ZZZZ" });
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "No price is available for ZZZZ",
+  );
+  await fillTrade(page, { ...buy, symbol: "KO" });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const row = page.getByRole("row").filter({ hasText: "KO" });
+  await expect(row).toContainText("$120.00");
+  await expect(row).toContainText("Finnhub, fresh");
+  await expect(page.getByText("1 transactions")).toBeVisible();
+  // One check for each new ticker. The fresh quote is reused instead of requested again.
+  expect(requested).toEqual(["ZZZZ", "KO"]);
+
+  quotes = { AAPL: 200 };
+  await page.reload();
+  await expect(row).toContainText("Unavailable");
+  await expect(row).toContainText("Price unavailable");
+  await expect(metric(page, "Portfolio value").first()).toHaveText("Unavailable");
+  await expect(metric(page, "Unrealized P/L").last()).toHaveText("Unavailable");
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  await fillTrade(page, { ...buy, symbol: "AAPL", price: 150 });
+  await expect(metric(page, "Portfolio value").first()).toHaveText("$400.00");
+  await expect(metric(page, "Unrealized P/L").last()).toHaveText("+$100.00");
+  await expect(page.locator(".unpriced-note")).toContainText("No price is available for KO");
+});
+
 test("signing out leaves nothing for the next user", async ({ page }) => {
   const [first, second] = [await createUser(), await createUser()];
   await page.goto("/");

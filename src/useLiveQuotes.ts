@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { describeQuoteProblem, fetchLiveMarketData } from "./liveMarketData";
+import { describeQuoteProblem, fetchLiveMarketData, symbolsToRequest } from "./liveMarketData";
+import type { LivePriceSnapshot } from "./liveMarketData";
 import { getDemoPriceSnapshots, mergePriceSnapshots } from "./marketData";
 import type { Transaction } from "./portfolio";
 
@@ -17,6 +18,7 @@ export function useLiveQuotes(
   const [refreshCoolingDown, setRefreshCoolingDown] = useState(false);
   const [quotesError, setQuotesError] = useState("");
   const [quotesRetry, setQuotesRetry] = useState(0);
+  const [settledRetry, setSettledRetry] = useState(0);
   const quoteSymbols = [
     ...new Set([
       ...transactions
@@ -35,7 +37,15 @@ export function useLiveQuotes(
   useEffect(() => {
     if (!quoteRequest) return;
     let active = true;
-    fetchLiveMarketData(quoteSymbolKey.split(","))
+    const symbols = symbolsToRequest(
+      quoteSymbolKey.split(","),
+      priceSnapshots,
+      quotesRetry !== settledRetry,
+    );
+    const request = symbols.length
+      ? fetchLiveMarketData(symbols)
+      : Promise.resolve({ data: [], error: null });
+    request
       .catch((error) => ({
         data: [],
         error: error instanceof Error ? error.message : "Unknown error.",
@@ -45,10 +55,12 @@ export function useLiveQuotes(
         setPriceSnapshots((current) => mergePriceSnapshots(current, response.data));
         setQuotesError(describeQuoteProblem(response));
         setSettledQuoteRequest(quoteRequest);
+        setSettledRetry(quotesRetry);
       });
     return () => {
       active = false;
     };
+    // Prices are read when a request starts. A price change alone must not start another one.
   }, [quoteRequest, quoteSymbolKey]);
   useEffect(() => {
     if (!refreshCoolingDown) return;
@@ -60,5 +72,14 @@ export function useLiveQuotes(
     setRefreshCoolingDown(true);
     setQuotesRetry((value) => value + 1);
   };
-  return { priceSnapshots, quotesError, quotesLoading, refreshCoolingDown, refreshQuotes };
+  const addQuote = (snapshot: LivePriceSnapshot) =>
+    setPriceSnapshots((current) => mergePriceSnapshots(current, [snapshot]));
+  return {
+    priceSnapshots,
+    addQuote,
+    quotesError,
+    quotesLoading,
+    refreshCoolingDown,
+    refreshQuotes,
+  };
 }
