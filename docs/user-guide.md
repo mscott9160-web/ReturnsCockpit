@@ -60,4 +60,6 @@ These figures are not tax figures. Your brokerage may use another method, such a
 
 **Who can see my transactions?** Other users cannot. The privacy policy will explain how data is stored once it is published.
 
+**What does "Something went wrong" mean?** The app hit an error. Nothing you saved is changed. Reload the page. In the demo, if it keeps happening, you can clear the demo data saved in that browser.
+
 **How do I get help?** [Support email: to be decided before launch]
