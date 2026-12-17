@@ -20,7 +20,7 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 
 ## Known limitations
 
-- **Backdated sales:** the oversell check uses the total currently held, not the holding on the sale date. A sale dated before its buy is accepted and gives a misleading return once the ledger is in date order.
+- **Sales without enough shares:** new and imported sales are checked against the shares held on the sale date. Deleting a buy that a later sale depends on is still allowed, and sales recorded before this check existed are not flagged. Either gives a misleading return, and an export of that ledger is rejected on import.
 
 ## Supabase backend foundation
 

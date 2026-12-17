@@ -341,7 +341,7 @@ function Cockpit({ session }: { session: Session | null }) {
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
     if (session) return [];
     const saved = localStorage.getItem(storageKey);
-    return saved ? JSON.parse(saved) : initialTransactions;
+    return sortByDate<Transaction>(saved ? JSON.parse(saved) : initialTransactions);
   });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
@@ -539,7 +539,7 @@ function Cockpit({ session }: { session: Session | null }) {
         return;
       }
       setTransactions((current) => sortByDate([...current, result.data]));
-    } else setTransactions((current) => [...current, transaction]);
+    } else setTransactions((current) => sortByDate([...current, transaction]));
     setErrors([]);
     closeTransactionModal();
   };

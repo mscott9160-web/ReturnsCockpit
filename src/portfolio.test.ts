@@ -140,6 +140,60 @@ test("rejects unsupported tickers and overselling", () => {
   );
 });
 
+test("limits a sale to shares held on its date and not needed by later sales", () => {
+  const sale = (date: string, shares: number) =>
+    validateTransaction(
+      transaction({ type: "sell", date, shares, price: 100 }),
+      // Deliberately out of date order.
+      [
+        transaction({ id: 3, type: "sell", date: "2026-01-20", shares: 6, price: 100 }),
+        transaction({ id: 1, date: "2026-01-10", shares: 10, price: 100 }),
+        transaction({ id: 2, date: "2026-01-30", shares: 5, price: 100 }),
+        transaction({ id: 4, date: "2026-01-01", symbol: "MSFT", shares: 50, price: 100 }),
+      ],
+    ).join(" ");
+
+  assert.match(sale("2026-01-09", 1), /sell up to 0 shares of AAPL on 2026-01-09/);
+  assert.equal(sale("2026-01-10", 4), "");
+  assert.match(sale("2026-01-10", 5), /sell up to 4 shares/);
+  assert.match(sale("2026-01-25", 5), /sell up to 4 shares/);
+  assert.equal(sale("2026-01-30", 9), "");
+  assert.match(sale("2026-01-30", 10), /sell up to 9 shares/);
+});
+
+test("a later sale covered by a later buy does not limit an earlier sale", () => {
+  const ledger = [
+    transaction({ id: 1, date: "2026-01-01", shares: 10, price: 100 }),
+    transaction({ id: 2, date: "2026-01-10", shares: 5, price: 100 }),
+    transaction({ id: 3, type: "sell", date: "2026-01-20", shares: 5, price: 100 }),
+  ];
+  const draft = transaction({ type: "sell", date: "2026-01-05", shares: 10, price: 100 });
+  assert.deepEqual(validateTransaction(draft, ledger), []);
+});
+
+test("fractional shares can be sold in full", () => {
+  const ledger = [
+    transaction({ id: 1, shares: 0.7, price: 100 }),
+    transaction({ id: 2, shares: 0.1, price: 100 }),
+  ];
+  const draft = transaction({ type: "sell", shares: 0.8, price: 100 });
+  assert.deepEqual(validateTransaction(draft, ledger), []);
+});
+
+test("imports are checked and returned in date order, whatever the file order", () => {
+  const buy = transaction({ id: 1, date: "2026-01-10", shares: 10, price: 100 });
+  const sell = transaction({ id: 2, type: "sell", date: "2026-01-20", shares: 10, price: 120 });
+  const parse = (...transactions: Transaction[]) =>
+    parseTransactions(JSON.stringify({ version: 1, transactions }));
+
+  assert.deepEqual(parse(sell, buy), [buy, sell]);
+  assert.throws(
+    () => parse(buy, { ...sell, date: "2026-01-05" }),
+    /^Error: Transaction 2: You can only sell up to 0 shares of AAPL on 2026-01-05/,
+  );
+  assert.throws(() => parse({ ...buy, date: "1/10/2026" }), /Transaction 1: .*YYYY-MM-DD/);
+});
+
 test("calculates deterministic allocation and flags concentration above 35%", () => {
   const holdings = [
     { symbol: "AAPL", shares: 1, averageCost: 100, marketValue: 700, unrealized: 0 },
