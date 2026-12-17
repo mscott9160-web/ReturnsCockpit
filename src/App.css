@@ -40,3 +40,4 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .metric-card.featured .negative-text { color: var(--coral) !important; }
 .auth-form .auth-check { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; line-height: 1.5; }
 .auth-form .auth-check input { flex: none; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--teal-dark); }
+.crash-reset { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); }.crash-reset .auth-copy { font-size: 12px; margin-bottom: 14px; }

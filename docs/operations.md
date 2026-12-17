@@ -68,7 +68,7 @@ These files hold users' financial records and account details. Keep them encrypt
 | A key was exposed | Where it was used | Replace it at the provider, then run `supabase secrets set` |
 | Someone saw another user's data | Supabase logs | Take sign-in offline, keep the logs, and contact the lawyer about notifying users |
 
-There is no automatic error reporting yet, so problems are found only when someone reports them.
+If the app fails while drawing a page, users see "Something went wrong" with a reload button instead of a blank page. The error is written only to that browser's console. There is no automatic error reporting yet, so problems are found only when someone reports them.
 
 ## Capacity
 

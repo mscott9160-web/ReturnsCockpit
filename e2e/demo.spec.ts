@@ -152,6 +152,19 @@ test("an older ledger with an impossible sale is flagged until it is fixed", asy
   await expect(warning).toHaveCount(0);
 });
 
+test("a crash shows a way out instead of a blank page", async ({ page }) => {
+  await page.evaluate(`localStorage.setItem("returns-cockpit.transactions.v1", "{damaged")`);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Something went wrong." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reload page" })).toBeFocused();
+  await page.getByRole("button", { name: "Reload page" }).click();
+  await expect(page.getByRole("heading", { name: "Something went wrong." })).toBeVisible();
+
+  await page.getByRole("button", { name: "Clear demo data and reload" }).click();
+  await expect(page.locator(".workspace-status")).toHaveText("Local demo workspace");
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+});
+
 test("demo prices are labeled", async ({ page }) => {
   await expect(page.locator(".market-status")).toContainText("Demo prices");
   for (const row of await page.locator("tbody tr").all()) await expect(row).toContainText(/demo/i);
