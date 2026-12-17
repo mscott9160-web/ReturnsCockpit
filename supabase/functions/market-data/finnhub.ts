@@ -1,3 +1,5 @@
+import type { QuoteProvider, ReadSetting } from "./provider.ts";
+
 export type FinnhubQuote = { c?: unknown; t?: unknown; dp?: unknown };
 
 export type ParsedFinnhubQuote = {
@@ -24,4 +26,15 @@ export function parseFinnhubQuote(value: unknown): ParsedFinnhubQuote | null {
   const asOf = new Date(timestamp * 1000).toISOString();
   const changePercent = typeof quote.dp === "number" ? quote.dp : Number(quote.dp);
   return { price, asOf, changePercent: Number.isFinite(changePercent) ? changePercent : null };
+}
+
+export function finnhubProvider(setting: ReadSetting): QuoteProvider | null {
+  const apiKey = setting("FINNHUB_API_KEY")?.trim();
+  if (!apiKey) return null;
+  const baseUrl = setting("FINNHUB_API_BASE_URL")?.trim() || "https://finnhub.io/api/v1";
+  return {
+    name: "Finnhub",
+    quoteRequest: (symbol) => ({ url: buildQuoteUrl(baseUrl, symbol, apiKey) }),
+    parseQuote: parseFinnhubQuote,
+  };
 }

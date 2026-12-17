@@ -88,12 +88,12 @@ export async function checkTicker(
   const response = await fetchQuotes([symbol]).catch(() => null);
   const snapshot = response?.data.find((item) => item.symbol === symbol);
   if (snapshot && typeof snapshot.price === "number") return { snapshot, error: null };
-  // These reasons are written by supabase/functions/market-data/index.ts. HTTP 403 means the
+  // These reasons are written by supabase/functions/market-data/provider.ts. HTTP 403 means the
   // provider plan does not cover the symbol.
-  const notPriced = ["Finnhub returned no usable quote.", "Provider returned HTTP 403."];
+  const notPriced = / returned (no usable quote|HTTP 403)\.$/;
   return {
     snapshot: null,
-    error: notPriced.includes(snapshot?.reason ?? "")
+    error: notPriced.test(snapshot?.reason ?? "")
       ? `No price is available for ${symbol}. Check the ticker. Only US-listed stocks can be added.`
       : `Could not check ${symbol} right now, so nothing was saved. Try again in a minute.`,
   };
