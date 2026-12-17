@@ -366,12 +366,9 @@ export function Cockpit({ session }: { session: Session | null }) {
                 </button>
               </>
             )}
-            <button className="icon-button" aria-label="Notifications" type="button">
-              !
-            </button>
-            <button className="avatar avatar-small" aria-label="Open profile menu" type="button">
+            <span className="avatar avatar-small" aria-hidden="true">
               {initials(session?.user.email)}
-            </button>
+            </span>
           </div>
         </header>
         {(dataError || quotesError) && (
