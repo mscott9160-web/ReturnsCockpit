@@ -33,7 +33,7 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 - **Policies:** drafts of the privacy policy and terms of use are in `docs/legal/`. They need a lawyer's review and are not shown in the app yet.
 - **Tickers:** the local demo accepts NVDA, AAPL, MSFT, AMZN, TSLA, GOOGL, and V. Signed-in users can add any US-listed ticker that Finnhub can price. Tickers are checked when a buy is added, but not when a file is imported.
 - **Large ledgers:** the Activity page takes about two seconds to open with 10,000 transactions.
-- **Monitoring:** errors in the live app are not reported automatically. Users see a crash screen with a reload button instead of a blank page.
+- **Monitoring:** crash reports go to Sentry once it is configured; see Hosting. Errors that do not stop the app, such as a failed save, are shown to the user but not reported. Stack traces point to minified code until source maps are uploaded.
 - **Missing prices:** a holding without a price is shown as unavailable and left out of totals.
 - **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed show a warning that lists the sales to fix. Until then their returns can mislead, and an export of one is rejected on import.
 
@@ -77,6 +77,8 @@ The content security policy blocks every outside connection, so adding the Supab
 2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel for Production only. Preview sites would otherwise use real accounts.
 3. Add the site address in Supabase, as described under Account emails.
 4. Remove the `X-Robots-Tag` header so search engines can list the site.
+
+Crash reports are off until `VITE_SENTRY_DSN` is set. To turn them on, set it in Vercel and add `https://*.ingest.us.sentry.io` to `connect-src`. Without the second step, the browser blocks the reports.
 
 ## Market data boundary
 

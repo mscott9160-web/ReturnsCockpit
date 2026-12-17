@@ -31,6 +31,7 @@ We use this information to sign you in, save your ledger and watchlist, show you
 - **[Quote provider, currently Finnhub]** receives the tickers we need prices for. Our server makes these requests, and they do not include your name, email, share counts, or transactions.
 - **[Host]** serves the website.
 - **[Email service]** sends confirmation and password reset emails.
+- **Sentry** receives a report when the app stops with an error: the kind of error, where in the code it happened, the page address without anything after `?` or `#`, and the browser and operating system. Before sending, the app removes email addresses, numbers, ticker-like words, and identifiers from the error text. Reports do not include your name, email, transactions, or what you clicked. [Lawyer: Sentry may still see the IP address the report comes from. Confirm the wording once its IP setting is chosen.]
 
 We may also disclose information when the law requires it. [Lawyer: add business transfers and international transfers if they apply.]
 

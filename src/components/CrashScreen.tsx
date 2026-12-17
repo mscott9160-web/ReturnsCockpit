@@ -1,5 +1,6 @@
 import { Component, useEffect, useRef } from "react";
 import type { ErrorInfo, ReactNode } from "react";
+import { reportError } from "../errorReporting";
 import { Brand } from "./Brand";
 
 // The demo keeps its data in the browser, under the app's former name.
@@ -53,6 +54,7 @@ export class CrashBoundary extends Component<{ children: ReactNode }, { crashed:
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error("Foliorecap crashed:", error, info.componentStack);
+    reportError(error);
   }
 
   render() {

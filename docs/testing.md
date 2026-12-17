@@ -17,5 +17,6 @@ CI runs the first three on every pull request and on `master`. It also runs the 
 - Real confirmation and reset emails. Tests use a local inbox
 - Screen readers. Tests check labels, focus, and contrast, but nobody has used the app with one
 - An independent security review
+- Crash reports reaching a real Sentry project. A local check confirmed what one contains
 
 Add to this list when a gap is found, and remove a line when a test covers it.
