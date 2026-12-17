@@ -52,6 +52,17 @@ Browser tests need `npx playwright install chromium` once. `npm run test:e2e` co
 
 The sections below document the market-data and educational-insights boundaries used by the app.
 
+## Hosting
+
+`vercel.json` builds the app for Vercel and sets its security headers. With no `VITE_SUPABASE_*` variables, the hosted site is the local demo: demo prices, no sign-in, and data kept in the visitor's browser.
+
+The content security policy blocks every outside connection, so adding the Supabase variables alone does not turn on sign-in. Before launch, once the quote license and policies are settled:
+
+1. Add the Supabase project URL to `connect-src` in `vercel.json`.
+2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel for Production only. Preview sites would otherwise use real accounts.
+3. Add the site address in Supabase, as described under Account emails.
+4. Remove the `X-Robots-Tag` header so search engines can list the site.
+
 ## Market data boundary
 
 `src/marketData.ts` defines the provider-facing `PriceSnapshot` contract and the demo provider. Each snapshot includes a symbol, price, status (`demo`, `fresh`, `stale`, or `unavailable`), source attribution, and an `asOf` timestamp. Portfolio calculations accept either a numeric price map or a snapshot map, so valuation does not import UI data and providers can be substituted without changing transaction or return logic.
