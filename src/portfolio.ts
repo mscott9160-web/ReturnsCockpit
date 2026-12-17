@@ -52,7 +52,7 @@ export function parseTransactions(input: string): Transaction[] {
   if (!Array.isArray(records) || records.length === 0)
     throw new Error("The file must contain a non-empty transactions array.");
 
-  const transactions: Transaction[] = [];
+  const rows: { transaction: Transaction; position: number; date: string }[] = [];
   for (const [index, record] of records.entries()) {
     if (!record || typeof record !== "object")
       throw new Error(`Transaction ${index + 1} must be an object.`);
@@ -80,26 +80,45 @@ export function parseTransactions(input: string): Transaction[] {
       throw new Error(`Transaction ${index + 1} has an invalid schema.`);
     }
     const normalized = transaction as Transaction;
-    const validationErrors = validateTransaction(normalized, transactions);
-    if (validationErrors.length)
-      throw new Error(`Transaction ${index + 1}: ${validationErrors.join(" ")}`);
-    if (transactions.some((item) => item.id === normalized.id))
+    if (rows.some((row) => row.transaction.id === normalized.id))
       throw new Error(`Transaction ${index + 1} uses a duplicate id.`);
-    transactions.push(normalized);
+    rows.push({ transaction: normalized, position: index + 1, date: normalized.date });
+  }
+
+  // Files can list transactions in any order, so check them in date order. Errors still refer
+  // to the position in the file.
+  const transactions: Transaction[] = [];
+  for (const { transaction, position } of sortByDate(rows)) {
+    const validationErrors = validateTransaction(transaction, transactions);
+    if (validationErrors.length)
+      throw new Error(`Transaction ${position}: ${validationErrors.join(" ")}`);
+    transactions.push(transaction);
   }
   return transactions;
 }
 
 // Matches the order used when a workspace is reloaded. The sort is stable, so transactions on
 // the same day keep the order in which they were added.
-export function sortByDate(transactions: Transaction[]): Transaction[] {
-  return [...transactions].sort((left, right) =>
+export function sortByDate<T extends { date: string }>(items: T[]): T[] {
+  return [...items].sort((left, right) =>
     left.date < right.date ? -1 : left.date > right.date ? 1 : 0,
   );
 }
 
-export function heldShares(transactions: Transaction[], symbol: string): number {
-  return calculateHoldings(transactions).find((holding) => holding.symbol === symbol)?.shares ?? 0;
+const shareTolerance = 0.000001;
+
+// The most that can be sold on a date: the lowest holding from the end of that day onward, so a
+// backdated sale cannot use shares bought later or shares that a later sale already used.
+export function sellableShares(transactions: Transaction[], symbol: string, date: string): number {
+  let held = 0;
+  let lowest = Infinity;
+  for (const transaction of sortByDate(transactions)) {
+    if (transaction.symbol !== symbol || !["buy", "sell"].includes(transaction.type)) continue;
+    if (transaction.date > date) lowest = Math.min(lowest, held);
+    held += transaction.type === "buy" ? transaction.shares : -transaction.shares;
+  }
+  const sellable = Math.min(lowest, held);
+  return sellable > shareTolerance ? Number(sellable.toFixed(6)) : 0;
 }
 
 export function validateTransaction(
@@ -109,6 +128,8 @@ export function validateTransaction(
   const errors: string[] = [];
   if (!draft.type) errors.push("Choose a transaction type.");
   if (!draft.date) errors.push("Choose a transaction date.");
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date))
+    errors.push("Use the YYYY-MM-DD format for the transaction date.");
   if (["buy", "sell"].includes(draft.type) && !prices[draft.symbol])
     errors.push("Use a supported ticker for a buy or sell.");
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.shares) || draft.shares <= 0))
@@ -121,10 +142,14 @@ export function validateTransaction(
     (!Number.isFinite(draft.amount) || draft.amount <= 0)
   )
     errors.push("Amount must be greater than zero for this transaction type.");
-  if (draft.type === "sell" && draft.shares > heldShares(existingTransactions, draft.symbol))
-    errors.push(
-      `You can only sell up to ${heldShares(existingTransactions, draft.symbol)} shares of ${draft.symbol}.`,
-    );
+  if (draft.type === "sell" && draft.date) {
+    const sellable = sellableShares(existingTransactions, draft.symbol, draft.date);
+    if (draft.shares > sellable + shareTolerance)
+      errors.push(
+        `You can only sell up to ${sellable} shares of ${draft.symbol} on ${draft.date}. ` +
+          "Shares bought after that date, or needed for later sales, are not counted.",
+      );
+  }
   return errors;
 }
 
