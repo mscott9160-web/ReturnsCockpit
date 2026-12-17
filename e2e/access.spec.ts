@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { anonKey, createUser, request } from "./local-supabase.ts";
+import { anonKey, createUser, password, request } from "./local-supabase.ts";
 
 const rest = "/rest/v1/";
 
@@ -46,6 +46,25 @@ test("quotes need a signed-in user, not just the public key", async () => {
   const signedIn = await quote(token);
   expect(signedIn.status).toBe(503);
   expect(signedIn.data.error).toContain("not configured");
+});
+
+test("an account can be deleted only by its owner with the right password", async () => {
+  const { owner, workspaceId, deposit } = await workspaceWithTransaction();
+  const other = await workspaceWithTransaction();
+  const remove = (token: string, secret: string) =>
+    request(token, "POST", "/functions/v1/delete-account", { password: secret });
+
+  expect((await remove(anonKey, password)).status).toBe(401);
+  expect((await remove(owner.token, "not-the-password")).status).toBe(403);
+  expect((await request(owner.token, "GET", `${rest}transactions`)).data).toHaveLength(1);
+
+  expect((await remove(owner.token, password)).status).toBe(200);
+  // The old token still passes the gateway until it expires, so empty results mean the rows are gone.
+  for (const table of ["workspaces", "workspace_members", "transactions"])
+    expect((await request(owner.token, "GET", rest + table)).data, table).toEqual([]);
+  const insert = { ...deposit, workspace_id: workspaceId };
+  expect((await request(owner.token, "POST", `${rest}transactions`, insert)).status).not.toBe(201);
+  expect((await request(other.owner.token, "GET", `${rest}transactions`)).data).toHaveLength(1);
 });
 
 test("an added member sees the workspace but cannot become an owner", async () => {

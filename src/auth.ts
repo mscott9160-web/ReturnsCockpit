@@ -58,6 +58,26 @@ export const updatePassword = async (password: string): Promise<AuthResult<null>
   return { data: null, error };
 };
 
+export const deleteAccount = async (password: string): Promise<AuthResult<null>> => {
+  if (!isSupabaseConfigured || !supabase) return notConfigured(null);
+
+  const { error } = await supabase.functions.invoke("delete-account", { body: { password } });
+  if (!error) {
+    // The account is gone, so only this browser's copy of the session is left to clear.
+    await supabase.auth.signOut({ scope: "local" });
+    return { data: null, error: null };
+  }
+  const response: unknown = error.context;
+  const body = response instanceof Response ? await response.json().catch(() => null) : null;
+  const message = typeof body?.error === "string" ? body.error : "";
+  return {
+    data: null,
+    error: new Error(
+      message || "We could not confirm that your account was deleted. Sign in again to check.",
+    ),
+  };
+};
+
 // Links in account emails return to the app with their result after the # in the address.
 export const readAuthLink = (hash: string): { recovery: boolean; error: string } => {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
