@@ -6,6 +6,7 @@ import { ActivityView } from "./components/ActivityView";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Brand } from "./components/Brand";
 import { DeleteAccountDialog } from "./components/DeleteAccountDialog";
+import { LedgerWarning } from "./components/LedgerWarning";
 import { OverviewView } from "./components/OverviewView";
 import { PortfolioView } from "./components/PortfolioView";
 import { TransactionDialog } from "./components/TransactionDialog";
@@ -425,6 +426,7 @@ export function Cockpit({
               <span aria-hidden="true">+</span> Add transaction
             </button>
           </section>
+          {activeNav !== "Watchlist" && <LedgerWarning transactions={transactions} />}
           {activeNav === "Overview" && (
             <OverviewView
               summary={summary}

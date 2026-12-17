@@ -145,6 +145,18 @@ export function findSaleNeedingBuy(transactions: Transaction[], id: number): Tra
   return null;
 }
 
+// Sales of more shares than were held at the time. Each is judged on its own, so one bad sale does
+// not make every later sale look wrong.
+export function findOversoldSales(transactions: Transaction[]): Transaction[] {
+  const held = new Map<string, number>();
+  return sortByDate(transactions).filter(({ type, symbol, shares }) => {
+    if (type !== "buy" && type !== "sell") return false;
+    const after = (held.get(symbol) ?? 0) + (type === "buy" ? shares : -shares);
+    held.set(symbol, Math.max(after, 0));
+    return after < -shareTolerance;
+  });
+}
+
 // Pass anyTicker when live prices are available. The local demo only has prices for a few tickers.
 export function validateTransaction(
   draft: TransactionDraft,

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   calculateHoldings,
   calculateReturns,
+  findOversoldSales,
   findSaleNeedingBuy,
   parseTransactions,
   serializeTransactions,
@@ -294,6 +295,25 @@ test("the holdings count reads correctly for one holding", () => {
     buildInsights([holding, { ...holding, symbol: "AAPL" }], none)[0].title,
     "2 holdings are currently valued",
   );
+});
+
+test("sales of more shares than were held are found, each on its own", () => {
+  const buy = (id: number, date: string, shares: number, symbol = "V") =>
+    transaction({ id, type: "buy", symbol, date, shares });
+  const sell = (id: number, date: string, shares: number, symbol = "V") =>
+    transaction({ id, type: "sell", symbol, date, shares });
+  const ids = (ledger: Transaction[]) => findOversoldSales(ledger).map((sale) => sale.id);
+
+  assert.deepEqual(ids([buy(1, "2026-01-01", 10), sell(2, "2026-01-02", 10)]), []);
+  assert.deepEqual(ids([buy(1, "2026-01-01", 0.3), sell(2, "2026-01-02", 0.1 + 0.2)]), []);
+  // Listed out of order, sold before the buy, and another symbol's shares do not count.
+  assert.deepEqual(
+    ids([sell(2, "2026-01-02", 5), buy(1, "2026-01-03", 5), buy(3, "2026-01-01", 9, "AAPL")]),
+    [2],
+  );
+  // The later sale of 4 is covered by the later buy, so only the first is listed.
+  const ledger = [sell(1, "2026-01-01", 8), buy(2, "2026-01-02", 4), sell(3, "2026-01-03", 4)];
+  assert.deepEqual(ids(ledger), [1]);
 });
 
 test("serializes and parses a versioned transaction ledger", () => {
