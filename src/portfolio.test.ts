@@ -275,6 +275,27 @@ test("returns contribution observations preserve each input value", () => {
   );
 });
 
+test("contribution wording follows the sign, and zero is neither", () => {
+  const titles = buildInsights([], { realized: 12, unrealized: -4, dividends: -0.001 })
+    .slice(-3)
+    .map((insight) => insight.title);
+  assert.deepEqual(titles, [
+    "Realized return: positive contribution",
+    "Unrealized return: negative contribution",
+    "Dividends: no contribution",
+  ]);
+});
+
+test("the holdings count reads correctly for one holding", () => {
+  const holding = { symbol: "V", shares: 1, averageCost: 100, marketValue: 110, unrealized: 10 };
+  const none = { realized: 0, unrealized: 0, dividends: 0 };
+  assert.equal(buildInsights([holding], none)[0].title, "1 holding is currently valued");
+  assert.equal(
+    buildInsights([holding, { ...holding, symbol: "AAPL" }], none)[0].title,
+    "2 holdings are currently valued",
+  );
+});
+
 test("serializes and parses a versioned transaction ledger", () => {
   const transactions = [transaction({ shares: 2, price: 100, amount: 200 })];
   assert.deepEqual(parseTransactions(serializeTransactions(transactions)), transactions);

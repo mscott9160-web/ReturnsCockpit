@@ -1,3 +1,4 @@
+import { direction } from "./format.ts";
 import type { Holding } from "./portfolio";
 
 export type Allocation = { symbol: string; marketValue: number; percentage: number };
@@ -72,8 +73,11 @@ export function calculateReturnContributions(contributions: ReturnContributions)
   return entries.map(([key, label, value]) => ({
     category: "contribution",
     severity: "info",
-    title: `${label}: ${value >= 0 ? "positive" : "negative"} contribution`,
-    explanation: `${label} contributes ${value >= 0 ? "to" : "against"} the current return total.`,
+    title: `${label}: ${["negative", "no", "positive"][direction(value) + 1]} contribution`,
+    explanation:
+      direction(value) === 0
+        ? `${label} does not change the current return total.`
+        : `${label} contributes ${value > 0 ? "to" : "against"} the current return total.`,
     input: key,
     value,
   }));
@@ -93,7 +97,7 @@ export function buildInsights(
     category: "allocation",
     severity: "info",
     title: holdings.length
-      ? `${holdings.length} holdings are currently valued`
+      ? `${holdings.length} ${holdings.length === 1 ? "holding is" : "holdings are"} currently valued`
       : "No holdings are currently valued",
     explanation: holdings.length
       ? "Allocation percentages use current market value at the prices shown, which may be demo or live."

@@ -21,6 +21,7 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 ## Known limitations
 
 - **Quote provider:** the Finnhub plans listed on its pricing page are for personal use. Do not open the app to other people until a commercial license is in place.
+- **Policies:** drafts of the privacy policy and terms of use are in `docs/legal/`. They need a lawyer's review and are not shown in the app yet.
 - **Tickers:** the local demo accepts NVDA, AAPL, MSFT, AMZN, TSLA, GOOGL, and V. Signed-in users can add any US-listed ticker that Finnhub can price. Tickers are checked when a buy is added, but not when a file is imported.
 - **Missing prices:** a holding without a price is shown as unavailable and left out of totals.
 - **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed are not flagged. They can show a misleading return, and an export of one is rejected on import.

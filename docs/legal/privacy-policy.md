@@ -1,0 +1,60 @@
+# Privacy policy
+
+> **Draft for legal review. Not in force.**
+
+Effective date: [date]
+
+Returns Cockpit is operated by [legal name] ("we"), [address]. Contact: [email].
+
+The app is offered only in the United States.
+
+## What we collect
+
+**You give us:**
+
+- your email address and password. Our sign-in provider stores the password in hashed form, and we cannot read it
+- the transactions you enter or import: type, ticker, date, shares, price, amount, and fees
+- the tickers on your watchlist
+
+**Collected automatically:** our service providers may log technical details such as your IP address, browser type, and request times, to run and protect the service.
+
+We do not ask for brokerage logins, bank details, or government identification. The app does not connect to your brokerage.
+
+## How we use it
+
+We use this information to sign you in, save your ledger and watchlist, show your portfolio value and returns, send account emails, and keep the service secure. We do not use it for advertising, and we do not sell it.
+
+## Who processes it
+
+- **Supabase** provides sign-in, the database, and server functions. Region: [region].
+- **[Quote provider, currently Finnhub]** receives the tickers we need prices for. Our server makes these requests, and they do not include your name, email, share counts, or transactions.
+- **[Host]** serves the website.
+- **[Email service]** sends confirmation and password reset emails.
+
+We may also disclose information when the law requires it. [Lawyer: add business transfers and international transfers if they apply.]
+
+## Browser storage
+
+The app uses your browser's local storage to keep you signed in. Without an account, the demo keeps its transactions and watchlist only in your browser. The app does not use advertising or analytics cookies.
+
+## Keeping and deleting your information
+
+We keep your account information until you delete it. You can delete individual transactions and watchlist tickers at any time.
+
+**Delete account**, at the bottom of each page when you are signed in, permanently removes your sign-in, transactions, and watchlist from the live database. Copies may remain in backups and logs for up to [period].
+
+## Your choices
+
+You can download your transactions from the Activity page with **Export JSON**. To ask for access, correction, or deletion, or to raise a concern, contact [email]. Depending on where you live, you may have further rights. [Lawyer: add state privacy rights, such as California's.]
+
+## Security
+
+Data is encrypted in transit. Access rules in the database limit each workspace to its members. No service can promise perfect security.
+
+## Children
+
+The app is not intended for anyone under 18.
+
+## Changes
+
+We will post changes here and update the effective date. [Lawyer: say how users are told about important changes.]
