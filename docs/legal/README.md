@@ -4,11 +4,14 @@
 
 The descriptions of what the app stores and sends were checked against the code on 2026-12-17. Check them again when changing the database schema, the quote provider, the email service, the host, or adding analytics.
 
+## Decided
+
+- Offered in the United States only, to people aged 18 or over.
+- Free at launch. Paid features may follow, which will need billing, refund, and cancellation terms.
+
 ## Decisions needed
 
 - Who operates the app: a person or a company, its address, and a contact email.
-- Which countries or states it will be offered in, and the minimum age. These decide which privacy laws apply.
-- Whether it will be free or paid. The drafts assume free.
 - The host and email service, and the region of the Supabase project.
 - How long Supabase keeps logs and backups on the chosen plan.
 - The quote provider. Its license may require extra terms or attribution.

@@ -6,6 +6,8 @@ Effective date: [date]
 
 Returns Cockpit is operated by [legal name] ("we"), [address]. Contact: [email].
 
+The app is offered only in the United States.
+
 ## What we collect
 
 **You give us:**
@@ -21,8 +23,6 @@ We do not ask for brokerage logins, bank details, or government identification. 
 ## How we use it
 
 We use this information to sign you in, save your ledger and watchlist, show your portfolio value and returns, send account emails, and keep the service secure. We do not use it for advertising, and we do not sell it.
-
-[Lawyer: add legal bases if the app is offered in the EU or UK.]
 
 ## Who processes it
 
@@ -45,7 +45,7 @@ We keep your account information until you delete it. You can delete individual 
 
 ## Your choices
 
-You can download your transactions from the Activity page with **Export JSON**. To ask for access, correction, or deletion, or to raise a concern, contact [email]. Depending on where you live, you may have further rights. [Lawyer: add regional rights.]
+You can download your transactions from the Activity page with **Export JSON**. To ask for access, correction, or deletion, or to raise a concern, contact [email]. Depending on where you live, you may have further rights. [Lawyer: add state privacy rights, such as California's.]
 
 ## Security
 
@@ -53,7 +53,7 @@ Data is encrypted in transit. Access rules in the database limit each workspace 
 
 ## Children
 
-The app is not intended for anyone under [age].
+The app is not intended for anyone under 18.
 
 ## Changes
 

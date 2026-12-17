@@ -23,7 +23,11 @@ The app is for information and education. Nothing in it is investment, tax, lega
 
 ## Your account
 
-You must be at least [age]. Give a working email address, keep your password private, and tell us at [email] if you think someone else has used your account. You can delete your account in the app at any time.
+You must be at least 18 and live in the United States. Give a working email address, keep your password private, and tell us at [email] if you think someone else has used your account. You can delete your account in the app at any time.
+
+## Price
+
+The app is currently free. We may add paid features or plans later. We will tell you the price first, and we will not charge you unless you agree.
 
 ## Your information
 
