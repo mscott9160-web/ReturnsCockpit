@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { signOut } from "./auth";
 import { ActivityView } from "./components/ActivityView";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { DeleteAccountDialog } from "./components/DeleteAccountDialog";
 import { OverviewView } from "./components/OverviewView";
 import { PortfolioView } from "./components/PortfolioView";
 import { TransactionDialog } from "./components/TransactionDialog";
@@ -36,7 +37,14 @@ const storageKey = "returns-cockpit.transactions.v1";
 const watchlistStorageKey = "returns-cockpit.watchlist.v1";
 
 // A null session means the local demo workspace.
-export function Cockpit({ session }: { session: Session | null }) {
+export function Cockpit({
+  session,
+  onAccountDeleted,
+}: {
+  session: Session | null;
+  onAccountDeleted?: () => void;
+}) {
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const userId = session?.user.id;
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaceError, setWorkspaceError] = useState("");
@@ -454,8 +462,25 @@ export function Cockpit({ session }: { session: Session | null }) {
               onDelete={requestDelete}
             />
           )}
+          {session && (
+            <footer className="account-footer">
+              <button
+                className="auth-link"
+                type="button"
+                onClick={() => setIsDeletingAccount(true)}
+              >
+                Delete account
+              </button>
+            </footer>
+          )}
         </div>
       </main>
+      {isDeletingAccount && onAccountDeleted && (
+        <DeleteAccountDialog
+          onDeleted={onAccountDeleted}
+          onClose={() => setIsDeletingAccount(false)}
+        />
+      )}
       {transactionStart && (
         <TransactionDialog
           start={transactionStart}

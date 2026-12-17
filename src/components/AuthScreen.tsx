@@ -21,13 +21,13 @@ const text: Record<Mode, { title: string; copy: string; submit: string }> = {
   },
 };
 
-export function AuthScreen({ initialError = "" }: { initialError?: string }) {
+export type AuthStatus = { type: "error" | "success"; message: string };
+
+export function AuthScreen({ initialStatus }: { initialStatus: AuthStatus | null }) {
   const [mode, setMode] = useState<Mode>("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [status, setStatus] = useState<{ type: "error" | "success"; message: string } | null>(
-    initialError ? { type: "error", message: initialError } : null,
-  );
+  const [status, setStatus] = useState<AuthStatus | null>(initialStatus);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const changeMode = (next: Mode) => {

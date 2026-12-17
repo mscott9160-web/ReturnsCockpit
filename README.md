@@ -29,6 +29,10 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 
 Sign-up confirmation and password reset links return to the address the app was opened from. In the Supabase dashboard, under Authentication, URL Configuration, set the Site URL and add every address that serves the app to the redirect list, including `http://localhost:5173` for development. Otherwise the links open the wrong page.
 
+## Account deletion
+
+Signed-in users can delete their account from the bottom of any page after entering their password again. The `delete-account` Edge Function checks the password, then removes the sign-in; the database removes the profile, workspaces, transactions, and watchlists with it. The function uses the service-role key that Supabase provides to Edge Functions. Deploy it with the app, or the button reports an error.
+
 ## Supabase backend foundation
 
 The repository now includes a credentials-free Supabase foundation in `supabase/`. Migration `0001_initial_schema.sql` defines profiles, workspaces, workspace membership, transactions, watchlists, and watchlist items with UUID keys, timestamps, indexes, conservative constraints, and workspace-scoped Row Level Security. Migration `0002_fix_workspace_policy_recursion.sql` removes a circular policy check that stops signed-in workspaces from loading, and `0003_add_transaction_ledger_order.sql` keeps same-day transactions in order. The app requires all three. The app uses this schema when Supabase is configured and a user is signed in; otherwise it uses local storage only.

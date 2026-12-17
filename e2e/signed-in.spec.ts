@@ -226,6 +226,31 @@ test("a forgotten password can be reset from an email link", async ({ page }) =>
   await expect(page.getByRole("alert")).toContainText("expired or was already used");
 });
 
+test("a user can delete their account", async ({ page }) => {
+  const { email } = await createUser();
+  await page.goto("/");
+  await signIn(page, email);
+  const open = page.getByRole("button", { name: "Delete account" });
+  await open.click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+
+  await open.click();
+  await dialog.getByLabel("Your password").fill("not-the-password");
+  await dialog.getByRole("button", { name: "Delete account" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("That password is not correct.");
+  await dialog.getByLabel("Your password").fill(password);
+  await dialog.getByRole("button", { name: "Delete account" }).click();
+  await expect(page.getByRole("status")).toContainText("Your account and its data were deleted.");
+
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.locator(".auth-submit").click();
+  await expect(page.getByRole("alert")).toContainText("Invalid login credentials");
+});
+
 test("signing out leaves nothing for the next user", async ({ page }) => {
   const [first, second] = [await createUser(), await createUser()];
   await page.goto("/");

@@ -45,7 +45,8 @@ Browser and access tests are Playwright specs in `e2e/`. Run `npx playwright ins
 - `src/workspaceData.ts`: Supabase persistence; returns `{ data, error }`.
 - `src/supabase.ts`, `src/auth.ts`: nullable client; the app works unconfigured as a local demo.
 - `src/finnhub.ts`: unused copy of `supabase/functions/market-data/finnhub.ts`, which is the one that runs and is tested.
-- `supabase/migrations/`, `supabase/functions/market-data/`: schema with RLS, and the quote function.
+- `supabase/migrations/`: schema with RLS.
+- `supabase/functions/market-data/`, `supabase/functions/delete-account/`: quote and account deletion functions. Both check the caller with the auth server.
 
 ## Design rules
 
