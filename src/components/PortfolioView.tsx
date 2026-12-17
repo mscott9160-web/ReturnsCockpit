@@ -1,0 +1,68 @@
+import { colors, money, names, signedMoney } from "../format";
+import { calculateAllocation } from "../insights";
+import { priceLabel } from "../marketData";
+import type { PriceSnapshotMap } from "../marketData";
+import type { calculateReturns } from "../portfolio";
+
+export function PortfolioView({
+  summary,
+  priceSnapshots,
+}: {
+  summary: ReturnType<typeof calculateReturns>;
+  priceSnapshots: PriceSnapshotMap;
+}) {
+  const allocation = calculateAllocation(summary.holdings);
+  return (
+    <section className="panel view-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">PORTFOLIO</p>
+          <h2>Holdings and allocation</h2>
+        </div>
+        <span className="panel-note">{summary.holdings.length} positions</span>
+      </div>
+      <div className="allocation-list">
+        {allocation.map((item) => (
+          <div className="allocation-row" key={item.symbol}>
+            <span>
+              <i style={{ background: colors[item.symbol] || "#7fc2ae" }} />
+              {item.symbol} - {names[item.symbol] || "Position"}
+            </span>
+            <span>
+              {(item.percentage * 100).toFixed(1)}% - {money(item.marketValue)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Shares</th>
+              <th>Market value</th>
+              <th>Unrealized</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.holdings.map((holding) => (
+              <tr key={holding.symbol}>
+                <td>
+                  <strong>{holding.symbol}</strong>
+                </td>
+                <td>{holding.shares.toLocaleString()}</td>
+                <td>
+                  {money(holding.marketValue)}
+                  <small>{priceLabel(priceSnapshots[holding.symbol])}</small>
+                </td>
+                <td className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}>
+                  {signedMoney(holding.unrealized)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

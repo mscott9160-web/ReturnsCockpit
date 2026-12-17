@@ -1,0 +1,55 @@
+import type { Transaction } from "./portfolio";
+
+export const defaultWatchlist = ["TSLA", "GOOGL", "V"];
+export const initialTransactions: Transaction[] = [
+  {
+    id: 1,
+    type: "buy",
+    symbol: "NVDA",
+    date: "2025-08-12",
+    shares: 24,
+    amount: 2670,
+    price: 111.25,
+    fees: 0,
+  },
+  {
+    id: 2,
+    type: "buy",
+    symbol: "AAPL",
+    date: "2025-07-25",
+    shares: 18,
+    amount: 3420,
+    price: 190,
+    fees: 0,
+  },
+  {
+    id: 3,
+    type: "buy",
+    symbol: "MSFT",
+    date: "2025-06-18",
+    shares: 12,
+    amount: 5100,
+    price: 425,
+    fees: 0,
+  },
+  {
+    id: 4,
+    type: "buy",
+    symbol: "AMZN",
+    date: "2025-08-30",
+    shares: 20,
+    amount: 3900,
+    price: 195,
+    fees: 0,
+  },
+  {
+    id: 5,
+    type: "dividend",
+    symbol: "AAPL",
+    date: "2025-09-10",
+    shares: 0,
+    amount: 18.4,
+    price: 0,
+    fees: 0,
+  },
+];
