@@ -33,8 +33,8 @@ test("calculates average cost and unrealized return for multiple buys", () => {
 
   assert.equal(result[0].shares, 20);
   assert.equal(result[0].averageCost, 110);
-  assert.ok(Math.abs(result[0].marketValue - 3912.8) < 0.000001);
-  assert.ok(Math.abs(result[0].unrealized - 1712.8) < 0.000001);
+  assert.ok(Math.abs(result[0].marketValue! - 3912.8) < 0.000001);
+  assert.ok(Math.abs(result[0].unrealized! - 1712.8) < 0.000001);
 });
 
 test("demo snapshots are explicitly labeled with source and timestamp", () => {
@@ -61,13 +61,24 @@ test("live snapshots replace demo prices while unavailable quotes keep demo valu
   assert.equal(merged.MSFT.status, "demo");
 });
 
-test("unknown prices have no market value and do not throw", () => {
+test("a holding without a price is left out of totals, not counted as a loss", () => {
   const result = calculateReturns(
-    [transaction({ symbol: "NOPE", shares: 2, price: 100, amount: 200 })],
-    {},
+    [
+      transaction({ symbol: "NOPE", shares: 2, price: 100, amount: 200 }),
+      transaction({ id: 2, symbol: "AAPL", shares: 1, price: 100, amount: 100 }),
+    ],
+    { AAPL: 150 },
   );
-  assert.equal(result.holdings[0].marketValue, 0);
-  assert.equal(result.holdings[0].unrealized, -200);
+  assert.equal(result.holdings[0].marketValue, null);
+  assert.equal(result.holdings[0].unrealized, null);
+  assert.deepEqual(result.unpriced, ["NOPE"]);
+  assert.equal(result.marketValue, 150);
+  assert.equal(result.unrealized, 50);
+  assert.equal(result.totalReturn, 50);
+  assert.deepEqual(
+    calculateAllocation(result.holdings).map((item) => item.symbol),
+    ["AAPL"],
+  );
 });
 
 test("calculates realized and unrealized return after a partial sale", () => {
@@ -139,6 +150,18 @@ test("rejects unsupported tickers and overselling", () => {
     }),
     ["Use a supported ticker for a buy or sell: NVDA, AAPL, MSFT, AMZN, TSLA, GOOGL, V."],
   );
+});
+
+test("any well-formed ticker is accepted only when live prices can cover it", () => {
+  const buy = transaction({ symbol: "KO", shares: 1, price: 60, amount: 60 });
+  assert.match(validateTransaction(buy)[0], /supported ticker/);
+  assert.deepEqual(validateTransaction(buy, [], true), []);
+  for (const symbol of ["", "ko", "TOO-LONG-TICKER", "A B"])
+    assert.match(validateTransaction({ ...buy, symbol }, [], true)[0], /valid US-style ticker/);
+
+  const file = serializeTransactions([buy]);
+  assert.throws(() => parseTransactions(file), /supported ticker/);
+  assert.deepEqual(parseTransactions(file, true), [buy]);
 });
 
 test("limits a sale to shares held on its date and not needed by later sales", () => {

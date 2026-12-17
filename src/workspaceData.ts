@@ -136,7 +136,7 @@ export async function replaceWorkspaceTransactions(
   const user = await currentUser(client);
   if (user.error) return { data: [], error: user.error };
   try {
-    parseTransactions(JSON.stringify({ transactions }));
+    parseTransactions(JSON.stringify({ transactions }), true);
   } catch (error) {
     return errorResult(
       [],

@@ -17,5 +17,11 @@ export const colors: Record<string, string> = {
 export const money = (value: number) =>
   `${value < 0 ? "-" : ""}$${Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const signedMoney = (value: number) => `${value >= 0 ? "+" : "-"}${money(Math.abs(value))}`;
+export const moneyOrUnavailable = (value: number | null) =>
+  value === null ? "Unavailable" : money(value);
+export const signedMoneyOrUnavailable = (value: number | null) =>
+  value === null ? "Unavailable" : signedMoney(value);
+export const gainClass = (value: number | null) =>
+  value === null ? undefined : value >= 0 ? "positive-text" : "negative-text";
 export const dateLabel = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });

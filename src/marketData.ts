@@ -10,6 +10,8 @@ export type PriceSnapshot = {
 
 export type PriceSnapshotMap = Record<string, PriceSnapshot>;
 
+export const tickerPattern = /^[A-Z][A-Z0-9.-]{0,9}$/;
+
 export const demoPrices: Record<string, number> = {
   NVDA: 118.2,
   AAPL: 195.64,
@@ -120,6 +122,8 @@ export function summarizePrices(
   else if (demoSymbols.length > 0)
     details.push(`Demo prices are used for ${demoSymbols.join(", ")}.`);
   if (unavailableSymbols.length > 0)
-    details.push(`No price for ${unavailableSymbols.join(", ")}; valued at $0.00.`);
+    details.push(
+      `No price for ${unavailableSymbols.join(", ")}, so totals leave out ${unavailableSymbols.length === 1 ? "it" : "them"}.`,
+    );
   return { label, detail: details.join(" ") };
 }

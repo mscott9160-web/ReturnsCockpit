@@ -15,7 +15,14 @@ export type ReturnContributions = { realized: number; unrealized: number; divide
 
 export const concentrationThreshold = 0.35;
 
-export function calculateAllocation(holdings: Holding[]): Allocation[] {
+const pricedHoldings = (holdings: Holding[]) =>
+  holdings.flatMap(({ symbol, marketValue }) =>
+    marketValue === null ? [] : [{ symbol, marketValue }],
+  );
+
+// Holdings without a price are left out.
+export function calculateAllocation(allHoldings: Holding[]): Allocation[] {
+  const holdings = pricedHoldings(allHoldings);
   const totalMarketValue = holdings.reduce(
     (sum, holding) => sum + Math.max(holding.marketValue, 0),
     0,
@@ -72,8 +79,12 @@ export function calculateReturnContributions(contributions: ReturnContributions)
   }));
 }
 
-export function buildInsights(holdings: Holding[], contributions: ReturnContributions): Insight[] {
-  const allocation = calculateAllocation(holdings);
+export function buildInsights(
+  allHoldings: Holding[],
+  contributions: ReturnContributions,
+): Insight[] {
+  const allocation = calculateAllocation(allHoldings);
+  const holdings = pricedHoldings(allHoldings);
   const totalMarketValue = holdings.reduce(
     (sum, holding) => sum + Math.max(holding.marketValue, 0),
     0,
@@ -86,7 +97,9 @@ export function buildInsights(holdings: Holding[], contributions: ReturnContribu
       : "No holdings are currently valued",
     explanation: holdings.length
       ? "Allocation percentages use current market value at the prices shown, which may be demo or live."
-      : "Add a supported buy transaction to create an allocation observation.",
+      : allHoldings.length
+        ? "No prices are available for your holdings right now."
+        : "Add a supported buy transaction to create an allocation observation.",
     input: "Total market value",
     value: totalMarketValue,
   };

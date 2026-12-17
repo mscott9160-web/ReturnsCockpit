@@ -1,4 +1,11 @@
-import { colors, money, names, signedMoney } from "../format";
+import {
+  colors,
+  gainClass,
+  money,
+  moneyOrUnavailable,
+  names,
+  signedMoneyOrUnavailable,
+} from "../format";
 import { calculateAllocation } from "../insights";
 import { priceLabel } from "../marketData";
 import type { PriceSnapshotMap } from "../marketData";
@@ -55,11 +62,11 @@ export function PortfolioView({
                 </td>
                 <td>{holding.shares.toLocaleString()}</td>
                 <td>
-                  {money(holding.marketValue)}
+                  {moneyOrUnavailable(holding.marketValue)}
                   <small>{priceLabel(priceSnapshots[holding.symbol])}</small>
                 </td>
-                <td className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}>
-                  {signedMoney(holding.unrealized)}
+                <td className={gainClass(holding.unrealized)}>
+                  {signedMoneyOrUnavailable(holding.unrealized)}
                 </td>
                 <td>
                   <button

@@ -11,7 +11,8 @@ import type { TransactionStart } from "./components/TransactionDialog";
 import { WatchlistView } from "./components/WatchlistView";
 import { defaultWatchlist, initialTransactions } from "./demoData";
 import { dateLabel, money } from "./format";
-import { summarizePrices } from "./marketData";
+import { checkTicker } from "./liveMarketData";
+import { effectiveStatus, summarizePrices } from "./marketData";
 import {
   calculateReturns,
   findSaleNeedingBuy,
@@ -101,8 +102,14 @@ export function Cockpit({ session }: { session: Session | null }) {
       active = false;
     };
   }, [userId, workspaceRetry]);
-  const { priceSnapshots, quotesError, quotesLoading, refreshCoolingDown, refreshQuotes } =
-    useLiveQuotes(userId, workspaceId, transactions, watchlist);
+  const {
+    priceSnapshots,
+    addQuote,
+    quotesError,
+    quotesLoading,
+    refreshCoolingDown,
+    refreshQuotes,
+  } = useLiveQuotes(userId, workspaceId, transactions, watchlist);
   const summary = calculateReturns(transactions, priceSnapshots);
 
   useEffect(() => {
@@ -128,7 +135,7 @@ export function Cockpit({ session }: { session: Session | null }) {
     if (!file) return;
     setImportStatus(null);
     try {
-      const imported = parseTransactions(await file.text());
+      const imported = parseTransactions(await file.text(), !!workspaceId);
       setErrors([]);
       setPendingImport(imported);
     } catch (error) {
@@ -176,7 +183,7 @@ export function Cockpit({ session }: { session: Session | null }) {
       price: Number(form.get("price") || 0),
       fees: Number(form.get("fees") || 0),
     };
-    const nextErrors = validateTransaction(draft, transactions);
+    const nextErrors = validateTransaction(draft, transactions, !!workspaceId);
     if (nextErrors.length) {
       setErrors(nextErrors);
       return;
@@ -189,6 +196,19 @@ export function Cockpit({ session }: { session: Session | null }) {
     if (workspaceId) {
       setErrors([]);
       setIsSaving(true);
+      const isNewTicker =
+        draft.type === "buy" &&
+        effectiveStatus(priceSnapshots[draft.symbol]) === "unavailable" &&
+        !transactions.some((item) => item.symbol === draft.symbol);
+      if (isNewTicker) {
+        const check = await checkTicker(draft.symbol);
+        if (check.snapshot) addQuote(check.snapshot);
+        if (check.error) {
+          setIsSaving(false);
+          setErrors([check.error]);
+          return;
+        }
+      }
       const result = await addWorkspaceTransaction(workspaceId, transaction);
       setIsSaving(false);
       if (result.error) {
@@ -443,6 +463,7 @@ export function Cockpit({ session }: { session: Session | null }) {
         <TransactionDialog
           start={transactionStart}
           transactions={transactions}
+          anyTicker={!!workspaceId}
           fallbackFocusRef={addTransactionButtonRef}
           busy={isSaving}
           errors={errors}
