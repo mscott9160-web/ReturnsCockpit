@@ -15,6 +15,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText("Local demo workspace")).toBeVisible();
 });
 
+test("the greeting names nobody", async ({ page }) => {
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /^Good (morning|afternoon|evening)\.$/,
+  );
+});
+
 test("demo prices are labeled", async ({ page }) => {
   await expect(page.locator(".market-status")).toContainText("Demo prices");
   for (const row of await page.locator("tbody tr").all()) await expect(row).toContainText(/demo/i);
