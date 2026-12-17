@@ -90,6 +90,14 @@ export function parseTransactions(input: string): Transaction[] {
   return transactions;
 }
 
+// Matches the order used when a workspace is reloaded. The sort is stable, so transactions on
+// the same day keep the order in which they were added.
+export function sortByDate(transactions: Transaction[]): Transaction[] {
+  return [...transactions].sort((left, right) =>
+    left.date < right.date ? -1 : left.date > right.date ? 1 : 0,
+  );
+}
+
 export function heldShares(transactions: Transaction[], symbol: string): number {
   return calculateHoldings(transactions).find((holding) => holding.symbol === symbol)?.shares ?? 0;
 }

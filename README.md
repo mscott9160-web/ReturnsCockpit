@@ -20,11 +20,11 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 
 ## Known limitations
 
-- **Same-day order:** signed-in transactions are reloaded in date order only, so a buy and sell on the same day can come back in either order and change the calculated return.
+- **Backdated sales:** the oversell check uses the total currently held, not the holding on the sale date. A sale dated before its buy is accepted and gives a misleading return once the ledger is in date order.
 
 ## Supabase backend foundation
 
-The repository now includes a credentials-free Supabase foundation in `supabase/`. Migration `0001_initial_schema.sql` defines profiles, workspaces, workspace membership, transactions, watchlists, and watchlist items with UUID keys, timestamps, indexes, conservative constraints, and workspace-scoped Row Level Security. Migration `0002_fix_workspace_policy_recursion.sql` removes a circular policy check that stops signed-in workspaces from loading, so apply both. The app uses this schema when Supabase is configured and a user is signed in; otherwise it uses local storage only.
+The repository now includes a credentials-free Supabase foundation in `supabase/`. Migration `0001_initial_schema.sql` defines profiles, workspaces, workspace membership, transactions, watchlists, and watchlist items with UUID keys, timestamps, indexes, conservative constraints, and workspace-scoped Row Level Security. Migration `0002_fix_workspace_policy_recursion.sql` removes a circular policy check that stops signed-in workspaces from loading, and `0003_add_transaction_ledger_order.sql` keeps same-day transactions in order. The app requires all three. The app uses this schema when Supabase is configured and a user is signed in; otherwise it uses local storage only.
 
 See [`supabase/README.md`](supabase/README.md) for Supabase CLI setup, migration commands, RLS assumptions, and secret-handling rules. The typed client foundation in `src/supabase.ts` and `src/auth.ts` reads `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; copy [`.env.example`](.env.example) to `.env.local` and provide only those browser-safe values when connecting a project. Missing values are supported: the client stays nullable, auth helpers return a clear configuration error, and the local demo mode remains active. Do not commit that local file or any service-role key.
 

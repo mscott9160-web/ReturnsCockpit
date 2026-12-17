@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { parseTransactions } from "./portfolio.ts";
+import { parseTransactions, sortByDate } from "./portfolio.ts";
 import type { Transaction } from "./portfolio.ts";
 import { isSupabaseConfigured, supabase } from "./supabase.ts";
 
@@ -117,7 +117,8 @@ export async function loadWorkspaceTransactions(
     .select("id,type,symbol,transaction_date,shares,amount,price,fees")
     .eq("workspace_id", workspaceId)
     .eq("user_id", user.data.id)
-    .order("transaction_date", { ascending: true });
+    .order("transaction_date", { ascending: true })
+    .order("ledger_order", { ascending: true });
   if (result.error) return { data: [], error: result.error };
   return {
     data: ((result.data ?? []) as TransactionRow[]).map(transactionRowToTransaction),
@@ -172,7 +173,7 @@ export async function replaceWorkspaceTransactions(
         : `The import was undone and your existing ledger is unchanged: ${removed.error.message}`,
     );
   }
-  return { data: rows.map(transactionRowToTransaction), error: null };
+  return { data: sortByDate(rows.map(transactionRowToTransaction)), error: null };
 }
 
 export async function loadWatchlistSymbols(

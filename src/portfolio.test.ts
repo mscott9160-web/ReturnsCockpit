@@ -5,6 +5,7 @@ import {
   calculateReturns,
   parseTransactions,
   serializeTransactions,
+  sortByDate,
   validateTransaction,
 } from "./portfolio.ts";
 import type { Transaction } from "./portfolio.ts";
@@ -79,6 +80,21 @@ test("calculates realized and unrealized return after a partial sale", () => {
   assert.equal(result.realized, 150);
   assert.ok(Math.abs(result.unrealized - 1284.6) < 0.000001);
   assert.equal(result.totalReturn, 1434.6);
+});
+
+test("sorts by date and keeps same-day transactions in the order they were added", () => {
+  const ledger = [
+    transaction({ id: 1, date: "2026-01-02", shares: 10, price: 100 }),
+    transaction({ id: 2, date: "2026-01-02", type: "sell", shares: 10, price: 120 }),
+    transaction({ id: 3, date: "2026-01-01", symbol: "MSFT", shares: 1, price: 400 }),
+  ];
+  const sorted = sortByDate(ledger);
+  assert.deepEqual(
+    sorted.map((item) => item.id),
+    [3, 1, 2],
+  );
+  assert.equal(calculateReturns(sorted).realized, 200);
+  assert.equal(ledger[0].id, 1);
 });
 
 test("includes dividends and fees exactly once", () => {

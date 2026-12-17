@@ -20,7 +20,7 @@ Authenticated app state loads through this module, and adding or deleting a tran
    supabase link --project-ref YOUR_PROJECT_REF
    ```
 
-4. Apply the migrations. `0002` is required: with `0001` alone, Postgres rejects workspace queries with an infinite-recursion policy error:
+4. Apply the migrations before running the app against the project. All are required: without `0002`, Postgres rejects workspace queries with an infinite-recursion policy error, and without `0003`, loading transactions fails because `ledger_order` is missing:
 
    ```sh
    supabase db push
