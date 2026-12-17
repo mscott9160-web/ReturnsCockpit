@@ -64,6 +64,24 @@ test("a sale is limited to shares held on its date", async ({ page }) => {
   await expect(ledgerRows(page)).toHaveText(rows);
 });
 
+test("a loss looks like a loss on Overview", async ({ page }) => {
+  const featured = page.locator(".metric-card.featured");
+  const total = metric(page, "Realized + unrealized").first();
+  await expect(featured).toContainText("total gain");
+  await expect(total).toHaveClass("positive-text");
+
+  await importLedger(page, [
+    trade(1, "buy", "2026-01-10", 10, 100, "V"),
+    trade(2, "sell", "2026-01-12", 10, 50, "V"),
+  ]);
+  await openView(page, "Overview");
+  await expect(featured).toContainText("-$500.00 total loss");
+  await expect(featured.locator(".trend")).toHaveText("-");
+  await expect(featured.locator(".metric-foot")).toHaveClass(/negative-text/);
+  await expect(total).toHaveText("-$500.00");
+  await expect(total).toHaveClass("negative-text");
+});
+
 test("a buy needed by a later sale cannot be deleted", async ({ page }) => {
   await importLedger(page, [
     trade(1, "buy", "2026-01-10", 10, 100),

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { greeting, initials } from "./format.ts";
+import { gainClass, totalReturnLabel, greeting, initials, signedMoney } from "./format.ts";
 
 test("the greeting follows the time of day", () => {
   const at = (hour: number) => greeting(new Date(2026, 0, 5, hour));
@@ -17,6 +17,19 @@ test("the greeting follows the time of day", () => {
       "evening",
     ].map((part) => `Good ${part}.`),
   );
+});
+
+test("gains, losses and zero differ in sign, word and color", () => {
+  const describe = (value: number) => [
+    signedMoney(value),
+    totalReturnLabel(value),
+    gainClass(value),
+  ];
+  assert.deepEqual(describe(1234.5), ["+$1,234.50", "total gain", "positive-text"]);
+  assert.deepEqual(describe(-500), ["-$500.00", "total loss", "negative-text"]);
+  // Leftover rounding from share calculations must not read as a loss.
+  for (const value of [0, -0, 1e-13, -1e-13, -0.004])
+    assert.deepEqual(describe(value), ["$0.00", "no change", undefined]);
 });
 
 test("initials come from the email name, with a neutral mark for the local demo", () => {
