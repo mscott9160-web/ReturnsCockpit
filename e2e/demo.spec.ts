@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import {
@@ -60,6 +61,40 @@ test("the demo works under the hosted security headers", async ({ page }) => {
   await page.getByRole("button", { name: "Export JSON" }).click();
   expect((await download).suggestedFilename()).toBe("returns-cockpit-transactions.json");
   expect(problems).toEqual([]);
+});
+
+test("gain and loss text is readable on light and dark cards", async ({ page }) => {
+  const lowestContrast = () =>
+    page.locator(".positive-text, .negative-text").evaluateAll((elements) => {
+      const channels = (color: string) => color.match(/[\d.]+/g)!.map(Number);
+      const luminance = (color: string) =>
+        channels(color)
+          .slice(0, 3)
+          .map((value) => value / 255)
+          .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+      const background = (element: Element): string => {
+        const color = getComputedStyle(element).backgroundColor;
+        if (channels(color)[3] !== 0 || !element.parentElement) return color;
+        return background(element.parentElement);
+      };
+      return Math.min(
+        ...elements.map((element) => {
+          const shades = [
+            luminance(getComputedStyle(element).color),
+            luminance(background(element)),
+          ];
+          return (Math.max(...shades) + 0.05) / (Math.min(...shades) + 0.05);
+        }),
+      );
+    });
+
+  await expect(page.locator(".featured .positive-text").first()).toBeVisible();
+  expect(await lowestContrast()).toBeGreaterThanOrEqual(4.5);
+  await importLedger(page, [trade(1, "buy", "2026-01-01", 1, 100_000)]);
+  await openView(page, "Overview");
+  await expect(page.locator(".featured .negative-text").first()).toBeVisible();
+  expect(await lowestContrast()).toBeGreaterThanOrEqual(4.5);
 });
 
 test("demo prices are labeled", async ({ page }) => {

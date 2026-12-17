@@ -37,7 +37,11 @@ export const signUpWithEmail = async (
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: window.location.origin },
+    options: {
+      emailRedirectTo: window.location.origin,
+      // The form requires the age and country confirmation before this can run.
+      data: { eligibility_confirmed_at: new Date().toISOString() },
+    },
   });
   return { data, error };
 };

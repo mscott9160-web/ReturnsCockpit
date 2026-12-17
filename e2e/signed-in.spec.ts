@@ -37,6 +37,29 @@ test("a new user starts empty and old browser data is removed", async ({ page })
   expect(await savedKeys(page)).toEqual([]);
 });
 
+test("sign-up requires confirming age and country", async ({ page }) => {
+  await page.goto("/");
+  const confirmation = page.getByRole("checkbox", { name: /18 or older and live in the United/ });
+  await expect(confirmation).toHaveCount(0);
+  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByLabel("Email").fill(`signup-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill(password);
+
+  const requests: string[] = [];
+  page.on("request", (sent) => {
+    if (sent.url().includes("/auth/v1/signup")) requests.push(sent.postData() ?? "");
+  });
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(confirmation).toBeFocused();
+  expect(requests).toEqual([]);
+
+  await confirmation.check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Signed in workspace")).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(JSON.parse(requests[0]).data.eligibility_confirmed_at).toMatch(/^\d{4}-\d\d-\d\dT/);
+});
+
 test("a failed save stays in the dialog and a retry saves once", async ({ page }) => {
   const { email } = await createUser();
   await page.goto("/");

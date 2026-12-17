@@ -13,6 +13,7 @@ The app is offered only in the United States.
 **You give us:**
 
 - your email address and password. Our sign-in provider stores the password in hashed form, and we cannot read it
+- your confirmation that you are 18 or older and live in the United States, with the date
 - the transactions you enter or import: type, ticker, date, shares, price, amount, and fees
 - the tickers on your watchlist
 

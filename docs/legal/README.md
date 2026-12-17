@@ -20,4 +20,5 @@ The descriptions of what the app stores and sends were checked against the code 
 
 - Do the "not advice" wording and the educational insights fit the rules where the app is offered?
 - Which governing law, liability limit, and dispute terms should apply?
+- Is the sign-up checkbox for age and country enough? The app stores the date it was confirmed but does not verify the answer.
 - Do users need to accept the terms when they sign up, and must that be recorded?

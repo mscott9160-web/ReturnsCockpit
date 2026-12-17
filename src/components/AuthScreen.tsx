@@ -121,6 +121,11 @@ export function AuthScreen({ initialStatus }: { initialStatus: AuthStatus | null
               />
             </label>
           )}
+          {mode === "sign-up" && (
+            <label className="auth-check">
+              <input type="checkbox" required />I am 18 or older and live in the United States.
+            </label>
+          )}
           {status && (
             <p
               className={`auth-status ${status.type}`}
