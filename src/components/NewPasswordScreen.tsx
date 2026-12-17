@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { signOut, updatePassword } from "../auth";
+import { minPasswordLength, signOut, updatePassword } from "../auth";
 
 export function NewPasswordScreen({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
@@ -30,13 +30,13 @@ export function NewPasswordScreen({ onDone }: { onDone: () => void }) {
         <p className="auth-copy">Your portfolio opens once the new password is saved.</p>
         <form className="auth-form" onSubmit={submit}>
           <label>
-            New password
+            New password (at least {minPasswordLength} characters)
             <input
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="new-password"
-              minLength={6}
+              minLength={minPasswordLength}
               required
             />
           </label>

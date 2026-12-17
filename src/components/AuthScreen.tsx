@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { requestPasswordReset, signInWithEmail, signUpWithEmail } from "../auth";
+import { minPasswordLength, requestPasswordReset, signInWithEmail, signUpWithEmail } from "../auth";
 import { Brand } from "./Brand";
 
 type Mode = "sign-in" | "sign-up" | "reset";
@@ -106,13 +106,13 @@ export function AuthScreen({ initialStatus }: { initialStatus: AuthStatus | null
           </label>
           {mode !== "reset" && (
             <label>
-              Password
+              Password{mode === "sign-up" && ` (at least ${minPasswordLength} characters)`}
               <input
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-                minLength={6}
+                minLength={mode === "sign-up" ? minPasswordLength : undefined}
                 required
               />
             </label>

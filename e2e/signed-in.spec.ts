@@ -240,7 +240,7 @@ test("a forgotten password can be reset from an email link", async ({ page }) =>
   await page.goto(link);
   await expect(page.getByText("Choose a new password.")).toBeVisible();
   await expect(page.getByText("Signed in workspace")).toHaveCount(0);
-  await page.getByLabel("New password", { exact: true }).fill("a-different-password");
+  await page.getByLabel(/^New password/).fill("a-different-password");
   await page.getByRole("button", { name: "Save new password" }).click();
   await expect(page.getByText("Signed in workspace")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();

@@ -3,13 +3,16 @@ import { randomUUID } from "node:crypto";
 // playwright.config.ts refuses any URL that is not local.
 const url = process.env.E2E_SUPABASE_URL ?? "";
 export const anonKey = process.env.E2E_SUPABASE_ANON_KEY ?? "";
+// The local stack's own key. It opens nothing outside this computer.
+export const serviceRoleKey = process.env.E2E_SUPABASE_SERVICE_ROLE_KEY ?? "";
 export const password = "local-test-only";
 
 export async function request(token: string, method: string, path: string, body?: object) {
+  const apikey = token === serviceRoleKey ? serviceRoleKey : anonKey;
   const response = await fetch(url + path, {
     method,
     headers: {
-      apikey: anonKey,
+      apikey,
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",

@@ -10,6 +10,8 @@ port = 28322
 shadow_port = 28320
 
 [auth]
+# Matches minPasswordLength in src/auth.ts.
+minimum_password_length = 10
 site_url = "http://localhost:5173"
 # 4188 is the app server used by the browser tests.
 additional_redirect_urls = ["http://localhost:4188"]

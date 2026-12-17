@@ -111,6 +111,8 @@ test("describes quote problems without claiming which price is in use", () => {
     /^No live quote for ZZZZ\./,
   );
   assert.match(describeQuoteProblem({ data: [], error: "offline" }), /offline/);
+  const limited = { ...missing("KO"), reason: "Quote limit reached. Try again in a minute." };
+  assert.match(describeQuoteProblem({ data: [limited], error: null }), /Try again in a minute\./);
 });
 
 test("marks live quotes stale after 24 hours or without a usable timestamp", () => {
