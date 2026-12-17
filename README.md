@@ -33,7 +33,10 @@ See [`supabase/README.md`](supabase/README.md) for Supabase CLI setup, migration
 ```sh
 npm install
 npm run dev
+npm test
 ```
+
+Browser tests need `npx playwright install chromium` once. `npm run test:e2e` covers the local demo. `npm run test:e2e:supabase` covers signed-in use and access between users; it needs Docker and starts a temporary local Supabase.
 
 The sections below document the market-data and educational-insights boundaries used by the app.
 

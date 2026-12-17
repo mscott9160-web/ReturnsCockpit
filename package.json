@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "node --experimental-strip-types --test src/*.test.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:supabase": "node scripts/test-supabase.mjs",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx}\"",
     "lint": "oxlint",
@@ -18,12 +20,14 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
     "oxlint": "^1.79.0",
     "prettier": "^3.9.10",
+    "supabase": "^3.7.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.2"
   }

@@ -1,0 +1,96 @@
+import { expect } from "@playwright/test";
+import {
+  chooseLedger,
+  fillTrade,
+  importLedger,
+  ledgerRows,
+  metric,
+  openView,
+  test,
+  trade,
+} from "./helpers.ts";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Local demo workspace")).toBeVisible();
+});
+
+test("demo prices are labeled", async ({ page }) => {
+  await expect(page.locator(".market-status")).toContainText("Demo prices");
+  for (const row of await page.locator("tbody tr").all()) await expect(row).toContainText(/demo/i);
+});
+
+test("a sale is limited to shares held on its date", async ({ page }) => {
+  await openView(page, "Activity");
+  await chooseLedger(page, [
+    trade(1, "buy", "2026-01-10", 10, 100),
+    trade(2, "sell", "2026-01-05", 10, 120),
+  ]);
+  await expect(page.getByRole("alert")).toContainText(
+    "Transaction 2: You can only sell up to 0 shares of MSFT on 2026-01-05",
+  );
+
+  // Newest first in the file.
+  await importLedger(page, [
+    trade(2, "sell", "2026-01-20", 4, 120),
+    trade(1, "buy", "2026-01-10", 10, 100),
+  ]);
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const sale = { type: "sell", symbol: "MSFT", price: 150 };
+  const error = page.getByRole("dialog").getByRole("alert");
+  await fillTrade(page, { ...sale, date: "2026-01-05", shares: 1 });
+  await expect(error).toContainText("sell up to 0 shares");
+  await fillTrade(page, { ...sale, date: "2026-01-12", shares: 7 });
+  await expect(error).toContainText("sell up to 6 shares");
+  await fillTrade(page, { ...sale, date: "2026-01-12", shares: 6 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const rows = [/Sell.*Jan 20.*4 shares/, /Sell.*Jan 12.*6 shares/, /Buy.*Jan 10.*10 shares/];
+  await expect(ledgerRows(page)).toHaveText(rows);
+  await page.reload();
+  await expect(metric(page, "Realized P/L").last()).toHaveText("+$380.00");
+  await openView(page, "Activity");
+  await expect(ledgerRows(page)).toHaveText(rows);
+});
+
+test("a buy needed by a later sale cannot be deleted", async ({ page }) => {
+  await importLedger(page, [
+    trade(1, "buy", "2026-01-10", 10, 100),
+    trade(2, "sell", "2026-01-12", 6, 120),
+  ]);
+  const deleteBuy = page.getByRole("button", { name: "Delete buy transaction" });
+  await deleteBuy.click();
+  const dialog = page.getByRole("alertdialog", { name: "This buy cannot be deleted yet" });
+  await expect(dialog).toContainText("The sale of 6 shares of MSFT dated Jan 12");
+  await expect(dialog.getByRole("button")).toHaveText(["Close"]);
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(deleteBuy).toBeFocused();
+
+  await page.getByRole("button", { name: "Delete sell transaction" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await deleteBuy.click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(ledgerRows(page)).toHaveCount(0);
+});
+
+test("a half-typed watchlist symbol survives changing pages", async ({ page }) => {
+  await openView(page, "Watchlist");
+  await page.getByLabel("Ticker").fill("NF");
+  await openView(page, "Overview");
+  await openView(page, "Watchlist");
+  await expect(page.getByLabel("Ticker")).toHaveValue("NF");
+});
+
+test("the add dialog manages focus and clears old errors", async ({ page }) => {
+  const open = page.getByRole("button", { name: "Add transaction" });
+  await open.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Type")).toBeFocused();
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+});

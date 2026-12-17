@@ -1,0 +1,163 @@
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import {
+  chooseFile,
+  chooseLedger,
+  fillTrade,
+  importLedger,
+  ledgerRows,
+  metric,
+  openView,
+  savedKeys,
+  test,
+  trade,
+} from "./helpers.ts";
+import { createUser, password } from "./local-supabase.ts";
+
+const transactionsApi = "**/rest/v1/transactions*";
+
+async function signIn(page: Page, email: string) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.locator(".auth-submit").click();
+  await expect(page.getByText("Signed in workspace")).toBeVisible();
+}
+
+test("a new user starts empty and old browser data is removed", async ({ page }) => {
+  const { email } = await createUser();
+  await page.goto("/");
+  await page.evaluate(
+    `localStorage.setItem("returns-cockpit.transactions.v1", ${JSON.stringify(
+      JSON.stringify([trade(1, "buy", "2026-01-01", 2, 100)]),
+    )})`,
+  );
+  await page.reload();
+  await signIn(page, email);
+  await expect(page.getByText("0 transactions")).toBeVisible();
+  expect(await savedKeys(page)).toEqual([]);
+});
+
+test("a failed save stays in the dialog and a retry saves once", async ({ page }) => {
+  const { email } = await createUser();
+  await page.goto("/");
+  await signIn(page, email);
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  await page.route(transactionsApi, (route) => route.abort());
+  await fillTrade(page, { type: "buy", symbol: "AAPL", shares: 3, price: 100 });
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "Could not save transaction",
+  );
+  await page.unroute(transactionsApi);
+  await page.getByRole("button", { name: "Save transaction" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("1 transactions")).toBeVisible();
+});
+
+test("imports replace the ledger only when they succeed", async ({ page }) => {
+  const { email } = await createUser();
+  await page.goto("/");
+  await signIn(page, email);
+  await openView(page, "Activity");
+  await chooseFile(page, "{nope");
+  await expect(page.getByText("Import rejected")).toBeVisible();
+
+  const good = [
+    trade(1, "buy", "2026-01-01", 2, 100),
+    trade(2, "buy", "2026-01-02", 2, 100, "NVDA"),
+  ];
+  await importLedger(page, good);
+  const replacement = [trade(1, "buy", "2026-01-01", 2, 100, "AMZN")];
+  await chooseLedger(page, replacement);
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await chooseLedger(page, replacement);
+  await page.route(transactionsApi, (route) => route.abort());
+  await page.getByRole("button", { name: "Replace ledger" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("existing ledger is unchanged");
+  await page.unroute(transactionsApi);
+  await page.reload();
+  await openView(page, "Activity");
+  await expect(ledgerRows(page)).toHaveText([/NVDA/, /MSFT/]);
+
+  await importLedger(page, replacement);
+  await page.reload();
+  await openView(page, "Activity");
+  await expect(ledgerRows(page)).toHaveText([/AMZN/]);
+});
+
+test("same-day transactions keep their order after a reload", async ({ page }) => {
+  const { email } = await createUser();
+  const day = "2026-01-05";
+  await page.goto("/");
+  await signIn(page, email);
+  await importLedger(page, [
+    trade(1, "buy", day, 10, 100),
+    trade(2, "sell", day, 10, 120),
+    trade(3, "buy", day, 5, 130),
+  ]);
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  await fillTrade(page, { type: "sell", symbol: "MSFT", date: day, shares: 5, price: 150 });
+  const rows = [/Sell.*5 shares/, /Buy.*5 shares/, /Sell.*10 shares/, /Buy.*10 shares/];
+  await expect(ledgerRows(page)).toHaveText(rows);
+  await page.reload();
+  await expect(metric(page, "Realized P/L").last()).toHaveText("+$300.00");
+  await openView(page, "Activity");
+  await expect(ledgerRows(page)).toHaveText(rows);
+});
+
+test("a workspace that fails to load hides the dashboard and can be retried", async ({ page }) => {
+  const { email } = await createUser();
+  await page.goto("/");
+  await signIn(page, email);
+  await openView(page, "Watchlist");
+  for (const symbol of ["TSLA", "V"]) {
+    await page.getByLabel("Ticker").fill(symbol);
+    await page.getByRole("button", { name: "Add to watchlist" }).click();
+    await expect(page.getByRole("button", { name: `Remove ${symbol} from` })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Remove TSLA from watchlist" }).click();
+  await expect(page.getByText("1 symbols")).toBeVisible();
+
+  await page.route("**/rest/v1/workspaces*", (route) => route.abort());
+  await page.reload();
+  // The Supabase client retries failed reads for several seconds before reporting an error.
+  await expect(page.getByText("We could not load your workspace.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole("button", { name: "Add transaction" })).toHaveCount(0);
+  await page.unroute("**/rest/v1/workspaces*");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await openView(page, "Watchlist");
+  await expect(ledgerRows(page)).toHaveText([/^V/]);
+});
+
+test("a quote problem is shown and refreshing starts a cooldown", async ({ page }) => {
+  const { email } = await createUser();
+  // Never let a test reach the quote provider.
+  await page.route("**/functions/v1/market-data", (route) => route.abort());
+  await page.goto("/");
+  await signIn(page, email);
+  await importLedger(page, [trade(1, "buy", "2026-01-01", 2, 100)]);
+  await page.getByRole("button", { name: "Refresh quotes" }).click();
+  await expect(
+    page.getByRole("button", { name: "Refresh available within a minute" }),
+  ).toBeDisabled();
+  await expect(page.locator(".auth-inline-error")).toBeVisible();
+});
+
+test("signing out leaves nothing for the next user", async ({ page }) => {
+  const [first, second] = [await createUser(), await createUser()];
+  await page.goto("/");
+  await signIn(page, first.email);
+  await importLedger(page, [trade(1, "buy", "2026-01-01", 2, 100)]);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("Welcome back.")).toBeVisible();
+  expect(await savedKeys(page)).toEqual([]);
+  await signIn(page, second.email);
+  await expect(page.getByText("0 transactions")).toBeVisible();
+  await expect(page.getByText("MSFT")).toHaveCount(0);
+});

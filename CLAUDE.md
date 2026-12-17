@@ -19,13 +19,17 @@ npm run lint
 npm run format:check   # npm run format to fix; run it before committing
 npm test
 npm run build          # tsc -b && vite build
+npm run test:e2e           # browser tests, local demo
+npm run test:e2e:supabase  # signed-in and access tests; needs Docker
 ```
 
-Tests use Node's built-in runner with `--experimental-strip-types`, not Vitest. In practice:
+Unit tests use Node's built-in runner with `--experimental-strip-types`, not Vitest. In practice:
 
 - Use `node:test` and `node:assert/strict`. Test files are `src/*.test.ts`; nested folders are not picked up.
 - Modules reached by tests need explicit `.ts` extensions on runtime imports. Type-only imports are erased.
 - No JSX, DOM, or Vite env in tests. Put testable logic in plain `.ts` modules, not in components.
+
+Browser and access tests are Playwright specs in `e2e/`. Run `npx playwright install chromium` once first. The Supabase set starts a temporary local stack, removes it afterwards, and refuses any non-local URL.
 
 ## Code map
 
@@ -62,4 +66,4 @@ Authority: `.github/design/maya-design-review.md` (palette, required states, def
 
 Auth, workspace persistence, and live quote states are connected. Known defects are listed under "Known limitations" in `README.md`; update both when one is fixed.
 
-Candidate next slices: (A) design-state gaps, (C) automated RLS and browser tests.
+Candidate next slices: design-state gaps.
