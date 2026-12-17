@@ -1,16 +1,22 @@
 # Local development and tests only. Ports differ from the Supabase defaults so this stack can run
-# beside another project's.
+# beside another project's, and stay below the range systems use for temporary connections.
 project_id = "returns-cockpit"
 
 [api]
-port = 55321
+port = 28321
 
 [db]
-port = 55322
-shadow_port = 55320
+port = 28322
+shadow_port = 28320
 
 [auth]
 site_url = "http://localhost:5173"
+# 4188 is the app server used by the browser tests.
+additional_redirect_urls = ["http://localhost:4188"]
+
+[local_smtp]
+enabled = true
+port = 28324
 
 [auth.email]
 enable_confirmations = false

@@ -11,6 +11,7 @@ type PriceSnapshot = {
 
 type MarketDataResponse = { data: PriceSnapshot[]; error: string | null };
 
+import { isSignedIn } from "./access.ts";
 import { buildQuoteUrl, parseFinnhubQuote } from "./finnhub.ts";
 
 const MAX_SYMBOLS = 25;
@@ -52,6 +53,13 @@ const handler = async (request: Request): Promise<Response> => {
     return new Response(null, { status: 204, headers: corsHeaders });
   if (request.method !== "POST")
     return jsonResponse({ data: [], error: "Only POST is supported." }, 405);
+
+  const signedIn = await isSignedIn(
+    request.headers.get("Authorization"),
+    Deno.env.get("SUPABASE_URL"),
+    Deno.env.get("SUPABASE_ANON_KEY"),
+  );
+  if (!signedIn) return jsonResponse({ data: [], error: "Sign in to load live quotes." }, 401);
 
   const provider = Deno.env.get("MARKET_DATA_PROVIDER")?.trim().toLowerCase();
   const apiKey = Deno.env.get("FINNHUB_API_KEY")?.trim();

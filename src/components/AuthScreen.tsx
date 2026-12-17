@@ -1,9 +1,28 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { signInWithEmail, signUpWithEmail } from "../auth";
+import { requestPasswordReset, signInWithEmail, signUpWithEmail } from "../auth";
+
+type Mode = "sign-in" | "sign-up" | "reset";
+const text: Record<Mode, { title: string; copy: string; submit: string }> = {
+  "sign-in": {
+    title: "Welcome back.",
+    copy: "Sign in to continue to your returns cockpit.",
+    submit: "Sign in",
+  },
+  "sign-up": {
+    title: "Create your account.",
+    copy: "Start keeping a clear view of your portfolio.",
+    submit: "Create account",
+  },
+  reset: {
+    title: "Reset your password.",
+    copy: "Enter your email and we will send a link to choose a new password.",
+    submit: "Send reset link",
+  },
+};
 
 export function AuthScreen({ initialError = "" }: { initialError?: string }) {
-  const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
+  const [mode, setMode] = useState<Mode>("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<{ type: "error" | "success"; message: string } | null>(
@@ -11,10 +30,29 @@ export function AuthScreen({ initialError = "" }: { initialError?: string }) {
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    setStatus(null);
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setStatus(null);
     setIsSubmitting(true);
+    if (mode === "reset") {
+      const reset = await requestPasswordReset(email);
+      setIsSubmitting(false);
+      // The same message for every address, so this cannot reveal who has an account.
+      setStatus(
+        reset.error
+          ? { type: "error", message: reset.error.message }
+          : {
+              type: "success",
+              message: "If that email has an account, a reset link is on its way.",
+            },
+      );
+      return;
+    }
     const result =
       mode === "sign-in"
         ? await signInWithEmail(email, password)
@@ -41,30 +79,20 @@ export function AuthScreen({ initialError = "" }: { initialError?: string }) {
           </span>
         </div>
         <p className="eyebrow">YOUR PORTFOLIO, CLEARLY</p>
-        <h1 id="auth-title">{mode === "sign-in" ? "Welcome back." : "Create your account."}</h1>
-        <p className="auth-copy">
-          {mode === "sign-in"
-            ? "Sign in to continue to your returns cockpit."
-            : "Start keeping a clear view of your portfolio."}
-        </p>
+        <h1 id="auth-title">{text[mode].title}</h1>
+        <p className="auth-copy">{text[mode].copy}</p>
         <div className="auth-toggle" role="group" aria-label="Authentication mode">
           <button
             type="button"
             className={mode === "sign-in" ? "active" : ""}
-            onClick={() => {
-              setMode("sign-in");
-              setStatus(null);
-            }}
+            onClick={() => changeMode("sign-in")}
           >
             Sign in
           </button>
           <button
             type="button"
             className={mode === "sign-up" ? "active" : ""}
-            onClick={() => {
-              setMode("sign-up");
-              setStatus(null);
-            }}
+            onClick={() => changeMode("sign-up")}
           >
             Sign up
           </button>
@@ -80,17 +108,19 @@ export function AuthScreen({ initialError = "" }: { initialError?: string }) {
               required
             />
           </label>
-          <label>
-            Password
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
-              minLength={6}
-              required
-            />
-          </label>
+          {mode !== "reset" && (
+            <label>
+              Password
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
+                minLength={6}
+                required
+              />
+            </label>
+          )}
           {status && (
             <p
               className={`auth-status ${status.type}`}
@@ -100,8 +130,13 @@ export function AuthScreen({ initialError = "" }: { initialError?: string }) {
             </p>
           )}
           <button className="primary-button auth-submit" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Working..." : mode === "sign-in" ? "Sign in" : "Create account"}
+            {isSubmitting ? "Working..." : text[mode].submit}
           </button>
+          {mode === "sign-in" && (
+            <button className="auth-link" type="button" onClick={() => changeMode("reset")}>
+              Forgot your password?
+            </button>
+          )}
         </form>
       </section>
     </main>

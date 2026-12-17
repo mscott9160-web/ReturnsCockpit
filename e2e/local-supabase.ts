@@ -19,6 +19,25 @@ export async function request(token: string, method: string, path: string, body?
   return { status: response.status, data: (await response.json().catch(() => null)) as any };
 }
 
+// Reads the newest message from the local test inbox. No real email is sent.
+export async function emailLink(address: string): Promise<string> {
+  const inbox = process.env.E2E_MAILPIT_URL ?? "";
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const found = await fetch(
+      `${inbox}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`,
+    );
+    const { messages } = (await found.json()) as { messages: { ID: string }[] };
+    if (messages.length > 0) {
+      const message = await fetch(`${inbox}/api/v1/message/${messages[0].ID}`);
+      const { HTML } = (await message.json()) as { HTML: string };
+      const link = HTML.match(/href="([^"]*\/verify[^"]*)"/)?.[1];
+      if (link) return link.replaceAll("&amp;", "&");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("No email arrived in the local inbox.");
+}
+
 export async function createUser() {
   const email = `${randomUUID()}@example.com`;
   const { status, data } = await request(anonKey, "POST", "/auth/v1/signup", { email, password });
