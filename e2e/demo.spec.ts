@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import {
   chooseLedger,
@@ -24,6 +25,41 @@ test("the greeting names nobody", async ({ page }) => {
 test("the header has no buttons that do nothing", async ({ page }) => {
   await expect(page.getByRole("banner").getByRole("button")).toHaveCount(0);
   await expect(page.locator(".avatar")).toHaveText("D");
+});
+
+test("the demo works under the hosted security headers", async ({ page }) => {
+  const hosting = JSON.parse(readFileSync("vercel.json", "utf8")) as {
+    headers: { headers: { key: string; value: string }[] }[];
+  };
+  const hosted = Object.fromEntries(hosting.headers[0].headers.map((h) => [h.key, h.value]));
+  await page.route("/", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), ...hosted } });
+  });
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+
+  const response = await page.reload();
+  expect(response?.headers()["content-security-policy"]).toContain("default-src 'self'");
+  // Proves the policy is enforced, so an empty problem list below means something.
+  const outside = await page.evaluate(() =>
+    fetch("https://example.com").then(
+      () => "allowed",
+      () => "blocked",
+    ),
+  );
+  expect(outside).toBe("blocked");
+  expect(problems.splice(0).join()).toContain("Content Security Policy");
+
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+  for (const view of ["Portfolio", "Watchlist", "Activity"]) await openView(page, view);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON" }).click();
+  expect((await download).suggestedFilename()).toBe("returns-cockpit-transactions.json");
+  expect(problems).toEqual([]);
 });
 
 test("demo prices are labeled", async ({ page }) => {
