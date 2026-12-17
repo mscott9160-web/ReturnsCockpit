@@ -30,7 +30,7 @@ export function getDemoPriceSnapshots(asOf = new Date().toISOString()): PriceSna
         symbol,
         price,
         status: "demo" as const,
-        source: "Returns Cockpit demo data",
+        source: "Foliorecap demo data",
         asOf,
       },
     ]),

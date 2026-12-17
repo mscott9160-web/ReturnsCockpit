@@ -40,7 +40,7 @@ test("calculates average cost and unrealized return for multiple buys", () => {
 test("demo snapshots are explicitly labeled with source and timestamp", () => {
   const snapshots = getDemoPriceSnapshots("2026-09-11T12:00:00.000Z");
   assert.equal(snapshots.AAPL.status, "demo");
-  assert.equal(snapshots.AAPL.source, "Returns Cockpit demo data");
+  assert.equal(snapshots.AAPL.source, "Foliorecap demo data");
   assert.equal(snapshots.AAPL.asOf, "2026-09-11T12:00:00.000Z");
 });
 

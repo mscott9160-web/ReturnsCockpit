@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { requestPasswordReset, signInWithEmail, signUpWithEmail } from "../auth";
+import { Brand } from "./Brand";
 
 type Mode = "sign-in" | "sign-up" | "reset";
 const text: Record<Mode, { title: string; copy: string; submit: string }> = {
   "sign-in": {
     title: "Welcome back.",
-    copy: "Sign in to continue to your returns cockpit.",
+    copy: "Sign in to continue to your portfolio.",
     submit: "Sign in",
   },
   "sign-up": {
@@ -72,12 +73,7 @@ export function AuthScreen({ initialStatus }: { initialStatus: AuthStatus | null
   return (
     <main className="auth-shell">
       <section className="auth-card" aria-labelledby="auth-title">
-        <div className="brand auth-brand">
-          <span className="brand-mark">R</span>
-          <span>
-            returns<span className="brand-accent">/</span>cockpit
-          </span>
-        </div>
+        <Brand className="auth-brand" />
         <p className="eyebrow">YOUR PORTFOLIO, CLEARLY</p>
         <h1 id="auth-title">{text[mode].title}</h1>
         <p className="auth-copy">{text[mode].copy}</p>

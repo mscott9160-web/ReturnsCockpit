@@ -1,10 +1,10 @@
-# Returns Cockpit
+# Foliorecap
 
 Design brief: [agent-generated design review](.github/design/maya-design-review.md).
 
-The chosen product name is **Returns Cockpit**, with the descriptor "Understand your portfolio with clarity." The visual direction keeps the deep navy, teal, coral, gold, and soft green-gray palette, with Georgia headings and a clean sans-serif for interface text.
+The chosen product name is **Foliorecap** (formerly Returns Cockpit), with the descriptor "Understand your portfolio with clarity." The visual direction keeps the deep navy, teal, coral, gold, and soft green-gray palette, with Georgia headings and a clean sans-serif for interface text.
 
-Returns Cockpit is a trustworthy portfolio-understanding tool. It records manual transactions and explains portfolio value and returns using prices labeled as demo, fresh, stale, or unavailable. It does not execute trades or make guaranteed recommendations.
+Foliorecap is a trustworthy portfolio-understanding tool. It records manual transactions and explains portfolio value and returns using prices labeled as demo, fresh, stale, or unavailable. It does not execute trades or make guaranteed recommendations.
 
 ## Current milestone
 
@@ -106,5 +106,5 @@ When `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured and a user 
 
 `src/insights.ts` calculates deterministic observations from portfolio holdings and the current price snapshots, demo or live. Allocation is each holding's non-negative market value divided by total non-negative market value. A concentration observation is shown when one holding exceeds 35%. Return contribution observations report realized return, unrealized return, and dividends separately using the values already calculated by `src/portfolio.ts`. Empty portfolios and zero market value produce zero allocation percentages without throwing.
 
-These observations explain recorded portfolio behavior; they are not buy or sell recommendations, personalized investment advice, or promises of profit. Returns Cockpit does not guarantee profit or predict future performance.
+These observations explain recorded portfolio behavior; they are not buy or sell recommendations, personalized investment advice, or promises of profit. Foliorecap does not guarantee profit or predict future performance.
 

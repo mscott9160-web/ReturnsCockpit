@@ -59,7 +59,7 @@ test("the demo works under the hosted security headers", async ({ page }) => {
   for (const view of ["Portfolio", "Watchlist", "Activity"]) await openView(page, view);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export JSON" }).click();
-  expect((await download).suggestedFilename()).toBe("returns-cockpit-transactions.json");
+  expect((await download).suggestedFilename()).toBe("foliorecap-transactions.json");
   expect(problems).toEqual([]);
 });
 
@@ -122,6 +122,15 @@ test("every view fits from phone to desktop, with readable menu labels", async (
       const size = await item.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
       expect(size, `${view} menu label at ${width}px`).toBeGreaterThanOrEqual(10);
     }
+  }
+});
+
+test("the app uses its current name everywhere", async ({ page }) => {
+  await expect(page).toHaveTitle("Foliorecap");
+  await expect(page.getByRole("img", { name: "Foliorecap" })).toBeVisible();
+  for (const view of ["Overview", "Portfolio", "Watchlist", "Activity"]) {
+    await openView(page, view);
+    await expect(page.locator("body")).not.toContainText(/cockpit/i);
   }
 });
 
