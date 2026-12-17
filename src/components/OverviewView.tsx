@@ -6,6 +6,8 @@ import {
   names,
   signedMoney,
   signedMoneyOrUnavailable,
+  signSymbol,
+  totalReturnLabel,
 } from "../format";
 import { buildInsights, calculateAllocation } from "../insights";
 import { priceLabel } from "../marketData";
@@ -45,16 +47,22 @@ export function OverviewView({
       <section className="metric-grid" aria-label="Portfolio summary">
         <article className="metric-card featured">
           <p>
-            Portfolio value <span className="trend">+</span>
+            Portfolio value{" "}
+            <span className={`trend ${gainClass(summary.totalReturn) ?? ""}`}>
+              {signSymbol(summary.totalReturn)}
+            </span>
           </p>
           <strong>{moneyOrUnavailable(nonePriced ? null : summary.marketValue)}</strong>
-          <span className="metric-foot positive-text">
-            {signedMoney(summary.totalReturn)} <small>total return</small>
+          <span className={`metric-foot ${gainClass(summary.totalReturn) ?? ""}`}>
+            {signedMoney(summary.totalReturn)}{" "}
+            <small>{totalReturnLabel(summary.totalReturn)}</small>
           </span>
         </article>
         <article className="metric-card">
           <p>Total return</p>
-          <strong className="teal-text">{signedMoney(summary.totalReturn)}</strong>
+          <strong className={gainClass(summary.totalReturn)}>
+            {signedMoney(summary.totalReturn)}
+          </strong>
           <span className="metric-foot">Realized + unrealized + dividends</span>
         </article>
         <article className="metric-card">

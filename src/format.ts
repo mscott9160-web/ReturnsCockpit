@@ -16,13 +16,18 @@ export const colors: Record<string, string> = {
 
 export const money = (value: number) =>
   `${value < 0 ? "-" : ""}$${Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-export const signedMoney = (value: number) => `${value >= 0 ? "+" : "-"}${money(Math.abs(value))}`;
+// Compares whole cents, so leftover rounding never reads as a gain or a loss.
+const direction = (value: number) => Math.sign(Math.round(value * 100));
+export const signSymbol = (value: number) => ["-", "", "+"][direction(value) + 1];
+export const totalReturnLabel = (value: number) =>
+  ["total loss", "no change", "total gain"][direction(value) + 1];
+export const signedMoney = (value: number) => `${signSymbol(value)}${money(Math.abs(value))}`;
 export const moneyOrUnavailable = (value: number | null) =>
   value === null ? "Unavailable" : money(value);
 export const signedMoneyOrUnavailable = (value: number | null) =>
   value === null ? "Unavailable" : signedMoney(value);
 export const gainClass = (value: number | null) =>
-  value === null ? undefined : value >= 0 ? "positive-text" : "negative-text";
+  value === null ? undefined : ["negative-text", undefined, "positive-text"][direction(value) + 1];
 export const greeting = (now = new Date()) => {
   const hour = now.getHours();
   if (hour >= 5 && hour < 12) return "Good morning.";
