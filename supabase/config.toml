@@ -1,0 +1,16 @@
+# Local development and tests only. Ports differ from the Supabase defaults so this stack can run
+# beside another project's.
+project_id = "returns-cockpit"
+
+[api]
+port = 55321
+
+[db]
+port = 55322
+shadow_port = 55320
+
+[auth]
+site_url = "http://localhost:5173"
+
+[auth.email]
+enable_confirmations = false

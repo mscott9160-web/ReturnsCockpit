@@ -25,6 +25,10 @@ dist-ssr
 
 # Supabase CLI local state
 supabase/.temp/
+supabase/.branches/
+
+# Playwright output
+test-results/
 
 # Local environment files
 .env
