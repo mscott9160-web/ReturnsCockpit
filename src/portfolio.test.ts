@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   calculateHoldings,
   calculateReturns,
+  findSaleNeedingBuy,
   parseTransactions,
   serializeTransactions,
   sortByDate,
@@ -169,6 +170,25 @@ test("a later sale covered by a later buy does not limit an earlier sale", () =>
   ];
   const draft = transaction({ type: "sell", date: "2026-01-05", shares: 10, price: 100 });
   assert.deepEqual(validateTransaction(draft, ledger), []);
+});
+
+test("finds the first sale that depends on a buy", () => {
+  const ledger = [
+    transaction({ id: 1, date: "2026-01-01", shares: 10, price: 100 }),
+    transaction({ id: 2, date: "2026-01-05", shares: 5, price: 100 }),
+    transaction({ id: 3, type: "sell", date: "2026-01-10", shares: 5, price: 100 }),
+    transaction({ id: 5, date: "2026-01-25", shares: 8, price: 100 }),
+    transaction({ id: 6, date: "2026-01-01", symbol: "MSFT", shares: 1, price: 100 }),
+  ];
+  const later = transaction({ id: 4, type: "sell", date: "2026-01-20", shares: 10, price: 100 });
+
+  assert.equal(findSaleNeedingBuy(ledger, 1), null);
+  assert.equal(findSaleNeedingBuy([later, ...ledger], 1)?.id, 4);
+  assert.equal(findSaleNeedingBuy([later, ...ledger], 2)?.id, 4);
+  assert.equal(findSaleNeedingBuy([later, ...ledger], 5), null);
+  assert.equal(findSaleNeedingBuy([later, ...ledger], 6), null);
+  assert.equal(findSaleNeedingBuy([later, ...ledger], 3), null);
+  assert.equal(findSaleNeedingBuy([later, ...ledger], 99), null);
 });
 
 test("fractional shares can be sold in full", () => {

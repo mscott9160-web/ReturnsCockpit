@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import {
   calculateReturns,
+  findSaleNeedingBuy,
   parseTransactions,
   serializeTransactions,
   sortByDate,
@@ -222,7 +223,7 @@ function ConfirmDialog({
   confirmLabel: string;
   busy: boolean;
   errors: string[];
-  onConfirm: () => void;
+  onConfirm?: () => void; // Omit when the action is not allowed, to show only a Close button.
   onCancel: () => void;
   children: ReactNode;
 }) {
@@ -264,11 +265,13 @@ function ConfirmDialog({
             onClick={onCancel}
             disabled={busy}
           >
-            Cancel
+            {onConfirm ? "Cancel" : "Close"}
           </button>
-          <button className="danger-button" type="button" onClick={onConfirm} disabled={busy}>
-            {busy ? "Saving..." : confirmLabel}
-          </button>
+          {onConfirm && (
+            <button className="danger-button" type="button" onClick={onConfirm} disabled={busy}>
+              {busy ? "Saving..." : confirmLabel}
+            </button>
+          )}
         </div>
       </section>
     </div>
@@ -544,8 +547,12 @@ function Cockpit({ session }: { session: Session | null }) {
     closeTransactionModal();
   };
 
+  const saleNeedingBuy = transactionToDelete
+    ? findSaleNeedingBuy(transactions, transactionToDelete.id)
+    : null;
+
   const removeTransaction = async () => {
-    if (!transactionToDelete) return;
+    if (!transactionToDelete || saleNeedingBuy) return;
     const id = transactionToDelete.id;
     if (workspaceId) {
       setErrors([]);
@@ -1172,7 +1179,21 @@ function Cockpit({ session }: { session: Session | null }) {
           </section>
         </div>
       )}
-      {transactionToDelete && (
+      {transactionToDelete && saleNeedingBuy && (
+        <ConfirmDialog
+          title="This buy cannot be deleted yet"
+          confirmLabel="Delete"
+          busy={false}
+          errors={[]}
+          onCancel={closeConfirmDialog}
+        >
+          The sale of {saleNeedingBuy.shares} shares of {saleNeedingBuy.symbol} dated{" "}
+          {dateLabel(saleNeedingBuy.date)} needs shares from this buy dated{" "}
+          {dateLabel(transactionToDelete.date)}. Without them, your returns would be wrong. Delete
+          that sale first, then delete this buy.
+        </ConfirmDialog>
+      )}
+      {transactionToDelete && !saleNeedingBuy && (
         <ConfirmDialog
           title="Delete transaction?"
           confirmLabel="Delete"

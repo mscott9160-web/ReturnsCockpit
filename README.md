@@ -20,7 +20,7 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 
 ## Known limitations
 
-- **Sales without enough shares:** new and imported sales are checked against the shares held on the sale date. Deleting a buy that a later sale depends on is still allowed, and sales recorded before this check existed are not flagged. Either gives a misleading return, and an export of that ledger is rejected on import.
+- **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed are not flagged. They can show a misleading return, and an export of one is rejected on import.
 
 ## Supabase backend foundation
 

@@ -121,6 +121,28 @@ export function sellableShares(transactions: Transaction[], symbol: string, date
   return sellable > shareTolerance ? Number(sellable.toFixed(6)) : 0;
 }
 
+// The first later sale that would no longer have enough shares if this buy were deleted.
+export function findSaleNeedingBuy(transactions: Transaction[], id: number): Transaction | null {
+  const ledger = sortByDate(transactions);
+  const buy = ledger.find((transaction) => transaction.id === id);
+  if (buy?.type !== "buy") return null;
+  let held = 0;
+  let afterBuy = false;
+  for (const transaction of ledger) {
+    if (transaction === buy) {
+      afterBuy = true;
+      continue;
+    }
+    if (transaction.symbol !== buy.symbol) continue;
+    if (transaction.type === "buy") held += transaction.shares;
+    if (transaction.type === "sell") {
+      held -= transaction.shares;
+      if (afterBuy && held < -shareTolerance) return transaction;
+    }
+  }
+  return null;
+}
+
 export function validateTransaction(
   draft: TransactionDraft,
   existingTransactions: Transaction[] = [],
