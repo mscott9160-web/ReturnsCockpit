@@ -3,6 +3,9 @@ export const names: Record<string, string> = {
   AAPL: "Apple Inc.",
   MSFT: "Microsoft Corporation",
   AMZN: "Amazon.com Inc.",
+  TSLA: "Tesla, Inc.",
+  GOOGL: "Alphabet Inc. (Google)",
+  V: "Visa Inc.",
 };
 export const colors: Record<string, string> = {
   NVDA: "#78b9a4",

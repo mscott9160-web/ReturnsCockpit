@@ -137,7 +137,7 @@ test("rejects unsupported tickers and overselling", () => {
       price: 100,
       fees: 0,
     }),
-    ["Use a supported ticker for a buy or sell."],
+    ["Use a supported ticker for a buy or sell: NVDA, AAPL, MSFT, AMZN, TSLA, GOOGL, V."],
   );
 });
 

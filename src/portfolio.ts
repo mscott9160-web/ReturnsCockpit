@@ -23,6 +23,7 @@ export type Holding = {
 };
 
 export const prices = demoPrices;
+export const supportedTickers = Object.keys(prices);
 export type PriceMap = Record<string, number> | PriceSnapshotMap;
 
 function priceFor(symbol: string, priceMap: PriceMap): number | null {
@@ -153,7 +154,7 @@ export function validateTransaction(
   else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date))
     errors.push("Use the YYYY-MM-DD format for the transaction date.");
   if (["buy", "sell"].includes(draft.type) && !prices[draft.symbol])
-    errors.push("Use a supported ticker for a buy or sell.");
+    errors.push(`Use a supported ticker for a buy or sell: ${supportedTickers.join(", ")}.`);
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.shares) || draft.shares <= 0))
     errors.push("Shares must be greater than zero for a buy or sell.");
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.price) || draft.price <= 0))

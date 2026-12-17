@@ -8,11 +8,13 @@ import { ActivityList } from "./ActivityList";
 export function OverviewView({
   summary,
   priceSnapshots,
+  onRecordSale,
   transactions,
   onDelete,
 }: {
   summary: ReturnType<typeof calculateReturns>;
   priceSnapshots: PriceSnapshotMap;
+  onRecordSale: (symbol: string) => void;
   transactions: Transaction[];
   onDelete: (transaction: Transaction) => void;
 }) {
@@ -108,6 +110,7 @@ export function OverviewView({
                 <th>Avg. cost</th>
                 <th>Market value</th>
                 <th>Unrealized</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -131,6 +134,16 @@ export function OverviewView({
                   </td>
                   <td className={holding.unrealized >= 0 ? "positive-text" : "negative-text"}>
                     {signedMoney(holding.unrealized)}
+                  </td>
+                  <td>
+                    <button
+                      className="secondary-button row-action"
+                      type="button"
+                      onClick={() => onRecordSale(holding.symbol)}
+                      aria-label={`Record sale of ${holding.symbol}`}
+                    >
+                      Record sale
+                    </button>
                   </td>
                 </tr>
               ))}
