@@ -21,6 +21,11 @@ test("the greeting names nobody", async ({ page }) => {
   );
 });
 
+test("the header has no buttons that do nothing", async ({ page }) => {
+  await expect(page.getByRole("banner").getByRole("button")).toHaveCount(0);
+  await expect(page.locator(".avatar")).toHaveText("D");
+});
+
 test("demo prices are labeled", async ({ page }) => {
   await expect(page.locator(".market-status")).toContainText("Demo prices");
   for (const row of await page.locator("tbody tr").all()) await expect(row).toContainText(/demo/i);
