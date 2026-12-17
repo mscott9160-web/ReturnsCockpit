@@ -23,6 +23,7 @@ npm test
 npm run build          # tsc -b && vite build
 npm run test:e2e           # browser tests, local demo
 npm run test:e2e:supabase  # signed-in and access tests; needs Docker
+npm run test:volume        # many users at once; needs Docker
 ```
 
 Unit tests use Node's built-in runner with `--experimental-strip-types`, not Vitest. In practice:
@@ -49,6 +50,17 @@ Browser and access tests are Playwright specs in `e2e/`. Run `npx playwright ins
 - `supabase/migrations/`: schema with RLS.
 - `supabase/functions/market-data/provider.ts`: shared quote handling and the list of providers, one file each (`finnhub.ts`).
 - `supabase/functions/market-data/`, `supabase/functions/delete-account/`: quote and account deletion functions. Both check the caller with the auth server.
+
+## Documentation
+
+Update the matching document in the same commit as the change:
+
+- What users see or do, or how returns are calculated: `docs/user-guide.md`
+- Releases, hosting, limits, backups, or new failure messages: `docs/operations.md`
+- New tests or known gaps: `docs/testing.md`
+- What is stored or sent, or a new outside service: `docs/legal/privacy-policy.md`
+- Schema, access rules, or functions: `supabase/README.md`
+- Known limitations and setup: `README.md`
 
 ## Design rules
 

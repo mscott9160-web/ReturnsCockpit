@@ -18,6 +18,13 @@ const appServer = (name: string, port: number, url: string, key: string) => {
   };
 };
 
+// The first two need only Chromium. CI also installs Firefox and WebKit, the engine in Safari.
+const demoDevices = [
+  "Desktop Chrome",
+  "Pixel 7",
+  ...(process.env.CI ? ["Desktop Firefox", "Desktop Safari", "iPhone 15"] : []),
+];
+
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
@@ -27,11 +34,15 @@ export default defineConfig({
     ? [
         {
           name: "supabase",
-          testMatch: ["signed-in.spec.ts", "access.spec.ts"],
+          testMatch: ["signed-in.spec.ts", "access.spec.ts", "large-ledger.spec.ts"],
           use: { baseURL: "http://localhost:4188" },
         },
       ]
-    : [{ name: "demo", testMatch: "demo.spec.ts", use: { baseURL: "http://localhost:4189" } }],
+    : demoDevices.map((device) => ({
+        name: device,
+        testMatch: "demo.spec.ts",
+        use: { ...devices[device], baseURL: "http://localhost:4189" },
+      })),
   webServer: supabaseUrl
     ? appServer("supabase", 4188, supabaseUrl, supabaseKey)
     : appServer("demo", 4189, "", ""),

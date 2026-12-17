@@ -6,6 +6,15 @@ The chosen product name is **Foliorecap** (formerly Returns Cockpit), with the d
 
 Foliorecap is a trustworthy portfolio-understanding tool. It records manual transactions and explains portfolio value and returns using prices labeled as demo, fresh, stale, or unavailable. It does not execute trades or make guaranteed recommendations.
 
+## Documentation
+
+- [User guide](docs/user-guide.md): how to use the app, and common questions
+- [Operations guide](docs/operations.md): releases, undoing them, backups, problems, and capacity
+- [Testing](docs/testing.md): what the tests cover, and what they do not
+- [Backend](supabase/README.md): database, functions, and access rules
+- [Policy drafts](docs/legal/README.md): privacy policy and terms, awaiting a lawyer
+- [Security](SECURITY.md): reporting a problem
+
 ## Current milestone
 
 The app runs in two modes. Without Supabase configuration it is a local demo workspace: transactions and the watchlist persist in browser local storage, and demo data is seeded when no saved ledger exists. With Supabase configured, users sign in with email and password, and their transactions and watchlist load from and save to a personal workspace. Signed-in data is not kept in local storage, and the dashboard stays closed until the workspace loads.
@@ -23,6 +32,8 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 - **Quote provider:** the Finnhub plans listed on its pricing page are for personal use. Do not open the app to other people until a commercial license is in place.
 - **Policies:** drafts of the privacy policy and terms of use are in `docs/legal/`. They need a lawyer's review and are not shown in the app yet.
 - **Tickers:** the local demo accepts NVDA, AAPL, MSFT, AMZN, TSLA, GOOGL, and V. Signed-in users can add any US-listed ticker that Finnhub can price. Tickers are checked when a buy is added, but not when a file is imported.
+- **Large ledgers:** the Activity page takes about two seconds to open with 10,000 transactions.
+- **Monitoring:** errors in the live app are not reported automatically.
 - **Missing prices:** a holding without a price is shown as unavailable and left out of totals.
 - **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed show a warning that lists the sales to fix. Until then their returns can mislead, and an export of one is rejected on import.
 

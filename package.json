@@ -12,6 +12,7 @@
     "test": "node --experimental-strip-types --test src/*.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:supabase": "node scripts/test-supabase.mjs",
+    "test:volume": "node scripts/test-supabase.mjs --volume",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx}\"",
     "lint": "oxlint",

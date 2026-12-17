@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Transaction } from "./portfolio.ts";
 import {
   addWatchlistSymbol,
+  loadWorkspaceTransactions,
   removeWatchlistSymbol,
   replaceWorkspaceTransactions,
 } from "./workspaceData.ts";
@@ -123,6 +124,44 @@ test("a failed undo keeps both ledgers and says so", async () => {
   const result = await replaceWorkspaceTransactions("w1", imported, client);
   assert.match(result.error?.message ?? "", /combined ledger/);
   assert.deepEqual(symbols(tables), ["AAPL", "NVDA", "MSFT"]);
+});
+
+test("a ledger loads in full, or not at all", async () => {
+  const stored = Array.from({ length: 5 }, (_, index) => ({
+    id: `${index}`.padStart(8, "0"),
+    type: "deposit",
+    transaction_date: `2026-01-0${5 - index}`,
+    amount: index,
+    ledger_order: index + 1,
+  }));
+  // Returns two rows at a time, as Supabase does with 1,000.
+  const client = (failAfter = Infinity, hidden = 0) => {
+    let after = 0;
+    const builder = {
+      select: () => builder,
+      eq: () => builder,
+      gt: (_key: string, value: number) => ((after = value), builder),
+      order: async () => {
+        const left = stored.filter((row) => row.ledger_order > after);
+        return after >= failAfter
+          ? { data: null, count: null, error: new Error("connection lost") }
+          : { data: left.slice(0, 2), count: left.length + hidden, error: null };
+      },
+    };
+    return { ...fakeClient({}), from: () => builder } as unknown as SupabaseClient;
+  };
+
+  const loaded = await loadWorkspaceTransactions("w1", client());
+  assert.equal(loaded.error, null);
+  assert.deepEqual(
+    loaded.data.map((transaction) => transaction.amount),
+    [4, 3, 2, 1, 0],
+  );
+  for (const incomplete of [client(2), client(Infinity, 1)]) {
+    const result = await loadWorkspaceTransactions("w1", incomplete);
+    assert.ok(result.error);
+    assert.deepEqual(result.data, []);
+  }
 });
 
 test("an invalid import never reaches the database", async () => {

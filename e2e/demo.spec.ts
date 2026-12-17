@@ -14,7 +14,8 @@ import {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Local demo workspace")).toBeVisible();
+  // Hidden on phones, but always present.
+  await expect(page.locator(".workspace-status")).toHaveText("Local demo workspace");
 });
 
 test("the greeting names nobody", async ({ page }) => {
@@ -53,7 +54,8 @@ test("the demo works under the hosted security headers", async ({ page }) => {
     ),
   );
   expect(outside).toBe("blocked");
-  expect(problems.splice(0).join()).toContain("Content Security Policy");
+  // Chrome writes "Content Security Policy", Firefox "Content-Security-Policy".
+  expect(problems.splice(0).join()).toMatch(/Content.Security.Policy/);
 
   await expect(page.locator("tbody tr").first()).toBeVisible();
   for (const view of ["Portfolio", "Watchlist", "Activity"]) await openView(page, view);

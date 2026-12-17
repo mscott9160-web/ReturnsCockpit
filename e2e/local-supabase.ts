@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 // playwright.config.ts refuses any URL that is not local.
 const url = process.env.E2E_SUPABASE_URL ?? "";
@@ -39,6 +41,13 @@ export async function emailLink(address: string): Promise<string> {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error("No email arrived in the local inbox.");
+}
+
+export async function signIn(page: Page, email: string, secret = password) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(secret);
+  await page.locator(".auth-submit").click();
+  await expect(page.getByText("Signed in workspace")).toBeVisible();
 }
 
 export async function createUser() {
