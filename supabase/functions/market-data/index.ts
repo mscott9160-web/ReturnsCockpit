@@ -1,18 +1,8 @@
-type PriceStatus = "fresh" | "stale" | "unavailable";
-
-type PriceSnapshot = {
-  symbol: string;
-  price: number | null;
-  status: PriceStatus;
-  source: string;
-  asOf: string | null;
-  reason?: string;
-};
-
 type MarketDataResponse = { data: PriceSnapshot[]; error: string | null };
 
 import { signedInUserId, takeQuoteAllowance } from "./access.ts";
-import { buildQuoteUrl, parseFinnhubQuote } from "./finnhub.ts";
+import { fetchSnapshot, selectProvider, unavailable } from "./provider.ts";
+import type { PriceSnapshot } from "./provider.ts";
 
 const MAX_SYMBOLS = 25;
 const symbolPattern = /^[A-Z][A-Z0-9.-]{0,9}$/;
@@ -39,15 +29,6 @@ export function normalizeSymbols(value: unknown): { symbols: string[]; error: st
   return { symbols: [...new Set(symbols)], error: null };
 }
 
-const unavailable = (symbol: string, source: string, reason: string): PriceSnapshot => ({
-  symbol,
-  price: null,
-  status: "unavailable",
-  source,
-  asOf: null,
-  reason,
-});
-
 const handler = async (request: Request): Promise<Response> => {
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -61,13 +42,9 @@ const handler = async (request: Request): Promise<Response> => {
   );
   if (!userId) return jsonResponse({ data: [], error: "Sign in to load live quotes." }, 401);
 
-  const provider = Deno.env.get("MARKET_DATA_PROVIDER")?.trim().toLowerCase();
-  const apiKey = Deno.env.get("FINNHUB_API_KEY")?.trim();
-  if (provider !== "finnhub" || !apiKey)
-    return jsonResponse(
-      { data: [], error: "Finnhub market-data provider is not configured." },
-      503,
-    );
+  const provider = selectProvider((name) => Deno.env.get(name));
+  if (!provider)
+    return jsonResponse({ data: [], error: "The market-data provider is not configured." }, 503);
 
   let body: unknown;
   try {
@@ -89,33 +66,12 @@ const handler = async (request: Request): Promise<Response> => {
   if (granted === null)
     return jsonResponse({ data: [], error: "The quote limit could not be checked." }, 503);
 
-  const source = "Finnhub";
-  const baseUrl = Deno.env.get("FINNHUB_API_BASE_URL")?.trim() || "https://finnhub.io/api/v1";
   const snapshots = await Promise.all(
-    input.symbols.map(async (symbol, index) => {
-      if (index >= granted)
-        return unavailable(symbol, source, "Quote limit reached. Try again in a minute.");
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      try {
-        const upstream = await fetch(buildQuoteUrl(baseUrl, symbol, apiKey), {
-          headers: { Accept: "application/json" },
-          signal: controller.signal,
-        });
-        if (!upstream.ok)
-          return unavailable(symbol, source, `Provider returned HTTP ${upstream.status}.`);
-        const parsed = parseFinnhubQuote(await upstream.json());
-        return parsed
-          ? { symbol, price: parsed.price, status: "fresh" as const, source, asOf: parsed.asOf }
-          : unavailable(symbol, source, "Finnhub returned no usable quote.");
-      } catch (error) {
-        return error instanceof DOMException && error.name === "AbortError"
-          ? unavailable(symbol, source, "Provider request timed out.")
-          : unavailable(symbol, source, "Provider request could not be completed.");
-      } finally {
-        clearTimeout(timeout);
-      }
-    }),
+    input.symbols.map((symbol, index) =>
+      index < granted
+        ? fetchSnapshot(provider, symbol)
+        : unavailable(symbol, provider.name, "Quote limit reached. Try again in a minute."),
+    ),
   );
   const missing = snapshots.some((snapshot) => snapshot.status === "unavailable");
   return jsonResponse(

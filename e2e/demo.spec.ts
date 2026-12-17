@@ -134,6 +134,22 @@ test("the app uses its current name everywhere", async ({ page }) => {
   }
 });
 
+test("an older ledger with an impossible sale is flagged until it is fixed", async ({ page }) => {
+  const warning = page.getByText("Returns may be misleading.");
+  await expect(warning).toHaveCount(0);
+  const old = [trade(1, "buy", "2026-01-05", 4, 100), trade(2, "sell", "2026-01-10", 10, 120)];
+  await page.evaluate(
+    `localStorage.setItem("returns-cockpit.transactions.v1", ${JSON.stringify(JSON.stringify(old))})`,
+  );
+  await page.reload();
+  await expect(warning).toBeVisible();
+  await expect(page.locator(".unpriced-note")).toContainText("10 shares on 2026-01-10");
+
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  await fillTrade(page, { type: "buy", symbol: "MSFT", date: "2026-01-02", shares: 6, price: 90 });
+  await expect(warning).toHaveCount(0);
+});
+
 test("demo prices are labeled", async ({ page }) => {
   await expect(page.locator(".market-status")).toContainText("Demo prices");
   for (const row of await page.locator("tbody tr").all()) await expect(row).toContainText(/demo/i);

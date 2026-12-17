@@ -24,7 +24,7 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 - **Policies:** drafts of the privacy policy and terms of use are in `docs/legal/`. They need a lawyer's review and are not shown in the app yet.
 - **Tickers:** the local demo accepts NVDA, AAPL, MSFT, AMZN, TSLA, GOOGL, and V. Signed-in users can add any US-listed ticker that Finnhub can price. Tickers are checked when a buy is added, but not when a file is imported.
 - **Missing prices:** a holding without a price is shown as unavailable and left out of totals.
-- **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed are not flagged. They can show a misleading return, and an export of one is rejected on import.
+- **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed show a warning that lists the sales to fix. Until then their returns can mislead, and an export of one is rejected on import.
 
 ## Account emails
 
@@ -92,6 +92,8 @@ type LiveMarketDataResponse = {
   error: string | null
 }
 ```
+
+Each provider is one file beside `supabase/functions/market-data/provider.ts`, which holds the shared timeout, labels, and error handling. To add one, write a file like `finnhub.ts`, list it in `providers`, and set its name in `MARKET_DATA_PROVIDER`. A delayed feed also needs its own label in the app, because prices under 24 hours old show as fresh.
 
 The first provider adapter is Finnhub. Set `MARKET_DATA_PROVIDER=finnhub`; the Edge Function reads `FINNHUB_API_KEY` server-side and uses `FINNHUB_API_BASE_URL` when supplied, otherwise `https://finnhub.io/api/v1`. Never put the Finnhub key in Vite or Expo environment variables.
 
