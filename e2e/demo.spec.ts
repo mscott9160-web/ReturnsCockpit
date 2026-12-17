@@ -14,7 +14,8 @@ import {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Local demo workspace")).toBeVisible();
+  // Hidden on phones, but always present.
+  await expect(page.locator(".workspace-status")).toHaveText("Local demo workspace");
 });
 
 test("the greeting names nobody", async ({ page }) => {

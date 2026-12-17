@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
 import {
   chooseFile,
   chooseLedger,
@@ -12,16 +11,9 @@ import {
   test,
   trade,
 } from "./helpers.ts";
-import { createUser, emailLink, password } from "./local-supabase.ts";
+import { createUser, emailLink, password, signIn } from "./local-supabase.ts";
 
 const transactionsApi = "**/rest/v1/transactions*";
-
-async function signIn(page: Page, email: string, secret = password) {
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(secret);
-  await page.locator(".auth-submit").click();
-  await expect(page.getByText("Signed in workspace")).toBeVisible();
-}
 
 test("a new user starts empty and old browser data is removed", async ({ page }) => {
   const { email } = await createUser();

@@ -28,12 +28,11 @@ const configuredClient = () => (isSupabaseConfigured && supabase ? supabase : nu
 const toNumber = (value: number | string | null): number =>
   typeof value === "number" ? value : Number(value ?? 0);
 
+// The app uses number ids. The first 12 hex digits of a UUID fit exactly in one, and are random
+// enough that two transactions in a ledger do not share an id.
 export function transactionRowToTransaction(row: TransactionRow): Transaction {
-  let id = 0;
-  for (const character of row.id.replace(/-/g, "").slice(0, 12))
-    id = (id * 16 + Number.parseInt(character, 16)) % 2147483647;
   return {
-    id,
+    id: Number.parseInt(row.id.replace(/-/g, "").slice(0, 12), 16),
     type: row.type,
     symbol: row.symbol ?? "",
     date: row.transaction_date,
@@ -109,21 +108,30 @@ export async function findOrCreatePersonalWorkspace(): Promise<WorkspaceResult<W
 
 export async function loadWorkspaceTransactions(
   workspaceId: string,
+  client: SupabaseClient | null = configuredClient(),
 ): Promise<WorkspaceResult<Transaction[]>> {
-  const user = await currentUser();
+  const user = await currentUser(client);
   if (user.error) return { data: [], error: user.error };
-  const result = await configuredClient()!
-    .from("transactions")
-    .select("id,type,symbol,transaction_date,shares,amount,price,fees")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.data.id)
-    .order("transaction_date", { ascending: true })
-    .order("ledger_order", { ascending: true });
-  if (result.error) return { data: [], error: result.error };
-  return {
-    data: ((result.data ?? []) as TransactionRow[]).map(transactionRowToTransaction),
-    error: null,
-  };
+  const rows: (TransactionRow & { ledger_order: number })[] = [];
+  // Supabase returns at most 1,000 rows for one request. A missing row would make every total wrong,
+  // so this reads until none are left and returns nothing if any request fails.
+  for (;;) {
+    const page = await client!
+      .from("transactions")
+      .select("id,type,symbol,transaction_date,shares,amount,price,fees,ledger_order", {
+        count: "exact",
+      })
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", user.data.id)
+      .gt("ledger_order", rows.at(-1)?.ledger_order ?? 0)
+      .order("ledger_order", { ascending: true });
+    if (page.error) return { data: [], error: page.error };
+    rows.push(...(page.data as typeof rows));
+    if (page.count === null) return errorResult([], "Could not confirm that every row loaded.");
+    if (page.data.length >= page.count) break;
+    if (page.data.length === 0) return errorResult([], "Some transactions could not be loaded.");
+  }
+  return { data: sortByDate(rows.map(transactionRowToTransaction)), error: null };
 }
 
 // Inserts the new ledger before removing the old one, so no failure can lose transactions.
@@ -292,22 +300,19 @@ export async function deleteWorkspaceTransaction(
 ): Promise<WorkspaceResult<null>> {
   const user = await currentUser();
   if (user.error) return { data: null, error: user.error };
-  const client = configuredClient()!;
-  const result = await client
-    .from("transactions")
-    .select("id,type,symbol,transaction_date,shares,amount,price,fees")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", user.data.id);
-  if (result.error) return { data: null, error: result.error };
-  const row = (result.data as TransactionRow[]).find(
-    (candidate) => transactionRowToTransaction(candidate).id === transactionId,
-  );
-  if (!row) return { data: null, error: new Error("Could not find that remote transaction.") };
-  const deleted = await client
+  // Every UUID that transactionRowToTransaction turns into this id.
+  const hex = transactionId.toString(16).padStart(12, "0");
+  const prefix = `${hex.slice(0, 8)}-${hex.slice(8)}`;
+  const deleted = await configuredClient()!
     .from("transactions")
     .delete()
-    .eq("id", row.id)
     .eq("workspace_id", workspaceId)
-    .eq("user_id", user.data.id);
-  return deleted.error ? { data: null, error: deleted.error } : { data: null, error: null };
+    .eq("user_id", user.data.id)
+    .gte("id", `${prefix}-0000-0000-000000000000`)
+    .lte("id", `${prefix}-ffff-ffff-ffffffffffff`)
+    .select("id");
+  if (deleted.error) return { data: null, error: deleted.error };
+  return deleted.data.length > 0
+    ? { data: null, error: null }
+    : errorResult(null, "Could not find that saved transaction.");
 }
