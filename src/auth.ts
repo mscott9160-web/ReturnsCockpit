@@ -11,6 +11,10 @@ const notConfigured = <T>(data: T): AuthResult<T> => ({
   error: new Error("Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."),
 });
 
+// Applies when a password is chosen, not at sign-in, so older passwords still work. The hosted
+// project has its own setting, which must match.
+export const minPasswordLength = 10;
+
 export const getCurrentSession = async (): Promise<AuthResult<{ session: Session | null }>> => {
   if (!isSupabaseConfigured || !supabase) return notConfigured({ session: null });
 

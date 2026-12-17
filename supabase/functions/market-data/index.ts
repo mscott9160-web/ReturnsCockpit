@@ -11,7 +11,7 @@ type PriceSnapshot = {
 
 type MarketDataResponse = { data: PriceSnapshot[]; error: string | null };
 
-import { isSignedIn } from "./access.ts";
+import { signedInUserId, takeQuoteAllowance } from "./access.ts";
 import { buildQuoteUrl, parseFinnhubQuote } from "./finnhub.ts";
 
 const MAX_SYMBOLS = 25;
@@ -54,12 +54,12 @@ const handler = async (request: Request): Promise<Response> => {
   if (request.method !== "POST")
     return jsonResponse({ data: [], error: "Only POST is supported." }, 405);
 
-  const signedIn = await isSignedIn(
+  const userId = await signedInUserId(
     request.headers.get("Authorization"),
     Deno.env.get("SUPABASE_URL"),
     Deno.env.get("SUPABASE_ANON_KEY"),
   );
-  if (!signedIn) return jsonResponse({ data: [], error: "Sign in to load live quotes." }, 401);
+  if (!userId) return jsonResponse({ data: [], error: "Sign in to load live quotes." }, 401);
 
   const provider = Deno.env.get("MARKET_DATA_PROVIDER")?.trim().toLowerCase();
   const apiKey = Deno.env.get("FINNHUB_API_KEY")?.trim();
@@ -80,10 +80,21 @@ const handler = async (request: Request): Promise<Response> => {
   );
   if (input.error) return jsonResponse({ data: [], error: input.error }, 400);
 
+  const granted = await takeQuoteAllowance(
+    userId,
+    input.symbols.length,
+    Deno.env.get("SUPABASE_URL"),
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+  );
+  if (granted === null)
+    return jsonResponse({ data: [], error: "The quote limit could not be checked." }, 503);
+
   const source = "Finnhub";
   const baseUrl = Deno.env.get("FINNHUB_API_BASE_URL")?.trim() || "https://finnhub.io/api/v1";
   const snapshots = await Promise.all(
-    input.symbols.map(async (symbol) => {
+    input.symbols.map(async (symbol, index) => {
+      if (index >= granted)
+        return unavailable(symbol, source, "Quote limit reached. Try again in a minute.");
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
       try {

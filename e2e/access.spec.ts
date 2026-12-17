@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { anonKey, createUser, password, request } from "./local-supabase.ts";
+import { anonKey, createUser, password, request, serviceRoleKey } from "./local-supabase.ts";
 
 const rest = "/rest/v1/";
 
@@ -46,6 +46,36 @@ test("quotes need a signed-in user, not just the public key", async () => {
   const signedIn = await quote(token);
   expect(signedIn.status).toBe(503);
   expect(signedIn.data.error).toContain("not configured");
+});
+
+test("quotes are limited per user and in total, and users cannot touch the counter", async () => {
+  const counter = `${rest}quote_requests`;
+  const take = async (token: string, userId: string, wanted: number) =>
+    request(token, "POST", `${rest}rpc/take_quote_allowance`, { for_user: userId, wanted });
+  const granted = async (userId: string, wanted: number) =>
+    (await take(serviceRoleKey, userId, wanted)).data;
+  const [first, second, third] = [await createUser(), await createUser(), await createUser()];
+  await request(serviceRoleKey, "DELETE", `${counter}?id=gt.0`);
+
+  expect(await granted(first.id, 25)).toBe(25);
+  expect(await granted(first.id, 25)).toBe(5);
+  expect(await granted(first.id, 1)).toBe(0);
+  // Simultaneous requests share what is left of the total of 55.
+  const shared = await Promise.all([granted(second.id, 20), granted(third.id, 20)]);
+  expect(shared[0] + shared[1]).toBe(25);
+
+  for (const token of [anonKey, first.token]) {
+    expect((await take(token, first.id, 1)).status).toBeGreaterThanOrEqual(400);
+    expect((await request(token, "GET", counter)).status).toBeGreaterThanOrEqual(400);
+    const remove = await request(token, "DELETE", `${counter}?id=gt.0`);
+    expect(remove.status).toBeGreaterThanOrEqual(400);
+  }
+
+  const old = { requested_at: new Date(Date.now() - 61_000).toISOString() };
+  await request(serviceRoleKey, "DELETE", `${counter}?id=gt.0`);
+  const past = { user_id: first.id, symbols: 30, ...old };
+  expect((await request(serviceRoleKey, "POST", counter, past)).status).toBe(201);
+  expect(await granted(first.id, 30)).toBe(30);
 });
 
 test("an account can be deleted only by its owner with the right password", async () => {

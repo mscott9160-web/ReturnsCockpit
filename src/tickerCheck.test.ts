@@ -52,6 +52,6 @@ test("only symbols without a fresh quote are requested unless refreshing", () =>
     NVDA: snapshot("NVDA", "demo", "2026-12-17T14:00:00Z"),
   };
   const symbols = ["AAPL", "MSFT", "NVDA", "KO"];
-  assert.deepEqual(symbolsToRequest(symbols, snapshots, false, now), ["MSFT", "NVDA", "KO"]);
-  assert.deepEqual(symbolsToRequest(symbols, snapshots, true, now), symbols);
+  assert.deepEqual(symbolsToRequest(symbols, snapshots, false, now), ["NVDA", "KO", "MSFT"]);
+  assert.deepEqual(symbolsToRequest(symbols, snapshots, true, now), ["NVDA", "KO", "MSFT", "AAPL"]);
 });
