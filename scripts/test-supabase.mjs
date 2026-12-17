@@ -28,7 +28,7 @@ try {
         ...process.env,
         E2E_SUPABASE_URL: values.API_URL,
         E2E_SUPABASE_ANON_KEY: values.ANON_KEY,
-        E2E_MAILPIT_URL: values.MAILPIT_URL ?? "http://127.0.0.1:55324",
+        E2E_MAILPIT_URL: values.MAILPIT_URL ?? "http://127.0.0.1:28324",
       },
     }).status ?? 1;
 } catch (error) {
