@@ -256,14 +256,14 @@ test("a stock split keeps the cost and changes the share count", async ({ page }
   await dialog.getByLabel("Ticker").fill("nvda");
   await dialog.getByLabel("Date").fill("2026-01-12");
   await dialog.getByRole("button", { name: "Save transaction" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("must both be greater than zero");
+  await expect(dialog.getByRole("alert")).toContainText("Enter both numbers from the split ratio");
   await dialog.getByLabel("New shares").fill("10");
   await expect(dialog).toContainText(
     "10 shares at an average cost of $500.00 become 100 shares at $50.00",
   );
   await dialog.getByRole("button", { name: "Save transaction" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(ledgerRows(page)).toHaveText([/Split.*NVDA.*10-for-1/, /Buy.*10 shares/]);
+  await expect(ledgerRows(page)).toHaveText([/Stock split.*NVDA.*10-for-1/, /Buy.*10 shares/]);
 
   await page.reload();
   await openView(page, "Portfolio");
@@ -292,6 +292,80 @@ test("a stock split keeps the cost and changes the share count", async ({ page }
   await expect(page.getByRole("alertdialog")).toContainText("10-for-1 stock split");
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(ledgerRows(page)).toHaveText([/Buy.*10 shares/]);
+});
+
+test("changing the type after choosing a split leaves no values behind", async ({ page }) => {
+  await importLedger(page, [trade(1, "buy", "2024-01-02", 10, 500, "NVDA")]);
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add transaction" });
+  for (const type of ["buy", "sell"]) {
+    await dialog.getByLabel("Type").selectOption("split");
+    await dialog.getByLabel("New shares").fill("10");
+    await dialog.getByLabel("Type").selectOption(type);
+    await expect(dialog.getByLabel("Shares", { exact: true })).toHaveValue("");
+    await expect(dialog.getByLabel("Price per share")).toHaveValue("");
+    await expect(dialog.getByLabel("Amount")).toHaveValue("");
+  }
+  await dialog.getByLabel("Ticker").fill("NVDA");
+  await dialog.getByLabel("Shares", { exact: true }).fill("10");
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Price per share must be greater");
+});
+
+test("split entry asks for the right date and warns when nothing would change", async ({
+  page,
+}) => {
+  await importLedger(page, [trade(1, "buy", "2024-01-02", 20, 300, "NVDA")]);
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add transaction" });
+  await expect(dialog.getByLabel("Date")).not.toHaveValue("");
+  await dialog.getByLabel("Type").selectOption("split");
+  const date = dialog.getByLabel("Date the split took effect");
+  await expect(date).toHaveValue("");
+  await expect(date).toHaveAccessibleDescription(/first day the stock traded at its new price/);
+  await expect(dialog.getByLabel("New shares")).toHaveAccessibleDescription(
+    /ratio from the notice/,
+  );
+
+  await dialog.getByLabel("Ticker").fill("NVDA");
+  await dialog.getByLabel("New shares").fill("1");
+  await expect(dialog).toContainText("These numbers are the same, so nothing would change.");
+  await dialog.getByLabel("Old shares").fill("3");
+  await date.fill("2023-06-10");
+  await expect(dialog).toContainText("You have no NVDA shares recorded before Jun 10, 2023");
+  await date.fill("2024-06-10");
+  await expect(dialog).toContainText("become 6.666667 shares at $900.00");
+  await expect(dialog).toContainText("Your brokerage may show only 6 shares if it paid cash");
+  await expect(dialog).not.toContainText("matches the share count");
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // The table shows a share count that can be sold.
+  await openView(page, "Portfolio");
+  await expect(page.getByRole("cell", { name: "6.666667", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Record sale of NVDA" }).click();
+  await fillTrade(page, {
+    type: "sell",
+    symbol: "NVDA",
+    date: "2024-07-01",
+    shares: 6.666667,
+    price: 900,
+  });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a refused save shows its reason, even in a short window", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add transaction" });
+  await dialog.getByLabel("Type").selectOption("split");
+  await dialog.getByLabel("Ticker").fill("NVDA");
+  await dialog.getByLabel("New shares").fill("10");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await dialog.getByRole("button", { name: "Save transaction" }).click();
+    await expect(dialog.getByText("Choose a transaction date.")).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test("a sale can be recorded from a holding", async ({ page }) => {

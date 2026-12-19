@@ -15,7 +15,7 @@ Without an account, the site is a demo. Its prices are made up and labeled **Dem
 | Type | What to enter |
 | --- | --- |
 | Buy, sell | Ticker, date, shares, price per share, and any fees |
-| Stock split | Ticker, date the split took effect, new shares, and how many old shares they replaced |
+| Stock split | Ticker, date the split took effect, and both numbers from the ratio |
 | Dividend | Amount received |
 | Fee | Amount paid, for a fee that is not part of a trade |
 | Deposit, withdrawal | Amount. These do not change your returns |
@@ -23,17 +23,20 @@ Without an account, the site is a demo. Its prices are made up and labeled **Dem
 - You can add any US-listed ticker that the price provider covers.
 - You cannot sell more shares than you held on that date.
 - To correct a transaction, delete it on the **Activity** page and add it again.
-- A buy or split cannot be deleted while a later sale needs its shares. Delete the sale first.
+- A buy or split cannot be deleted while a later sale needs its shares. Note the sale's details, delete it, correct the buy or split, then add the sale again.
 
 ### Stock splits
 
 The app does not find splits for you. Until you record one, the holding shows a loss that did not happen. After a 10-for-1 split, for example, it looks like a 90% loss.
 
-- For a 10-for-1 split, enter 10 new shares for every 1 old share. For a 1-for-10 reverse split, enter 1 and 10.
+- Use the first day the stock traded at its new price, often called the effective date or ex-date.
+- Enter the ratio, not the number of shares you own or received. For a 10-for-1 split, enter 10 and 1. For a 1-for-10 reverse split, enter 1 and 10.
+- Before you save, compare the share count shown with your brokerage's. If your brokerage paid cash for part of a share, it shows only the whole shares. If the app says the split would change nothing, check the ticker and date.
 - Your share count and average cost change. Your total cost and returns do not.
 - The split applies before any trades you recorded for the same day.
 - Enter your trades as they happened at the time. Some brokerages rewrite old trades with the new share counts. If yours did, do not record the split, or it will be counted twice.
 - If your brokerage paid cash for part of a share, record that as a sale.
+- Right after a split, the value can look wrong until a new price arrives. Check the time shown beside the price.
 - In the demo, the made-up prices do not change after a split, so the value jumps.
 
 ## How returns are calculated
@@ -58,7 +61,7 @@ These figures are not tax figures. Your brokerage may use another method, such a
 
 ## Saving a copy
 
-**Export JSON** on the Activity page downloads your transactions. Your watchlist is not included. **Import JSON** replaces your whole ledger with the file, so export first if you want to keep a copy.
+**Export JSON** on the Activity page downloads your transactions. Your watchlist is not included. **Import JSON** replaces your whole ledger with the file, so export first if you want to keep a copy. If a row has an unknown type, an impossible date, or a sale of more shares than you held, the whole file is refused and the message says which row.
 
 ## Questions
 

@@ -1,5 +1,13 @@
-export type TransactionType =
-  "buy" | "sell" | "split" | "dividend" | "fee" | "deposit" | "withdrawal";
+const transactionTypes = [
+  "buy",
+  "sell",
+  "split",
+  "dividend",
+  "fee",
+  "deposit",
+  "withdrawal",
+] as const;
+export type TransactionType = (typeof transactionTypes)[number];
 
 // A split gives `shares` new shares for every `amount` old ones, so 10-for-1 is shares 10, amount 1.
 export type Transaction = {
@@ -13,6 +21,7 @@ export type Transaction = {
   fees: number;
 };
 
+import { dateLabel } from "./format.ts";
 import { demoPrices, tickerPattern } from "./marketData.ts";
 import type { PriceSnapshotMap } from "./marketData.ts";
 
@@ -124,84 +133,144 @@ export function sortByDate<T extends { date: string; type: TransactionType }>(it
   );
 }
 
+// Share counts are entered and shown to six decimals, so they can be off by this much.
 const shareTolerance = 0.000001;
+// Keeps very large splits from hiding a real number of shares.
+const largestTolerance = 0.001;
+// The extra part covers differences between numbers stored inexactly.
+const isWithin = (difference: number, tolerance: number) => difference <= tolerance * 1.001;
 
-// The shares held after a transaction. Cash events leave them unchanged.
-function sharesAfter(held: number, { type, shares, amount }: Transaction): number {
-  if (type === "buy") return held + shares;
-  if (type === "sell") return held - shares;
-  return type === "split" ? (held * shares) / amount : held;
+// A holding of one ticker. The tolerance grows with each split, because a split also multiplies
+// the rounding in the share counts entered before it.
+type Position = { shares: number; tolerance: number };
+const noPosition: Position = { shares: 0, tolerance: shareTolerance };
+
+// The position after a transaction in its ticker. Cash events leave it unchanged.
+function positionAfter(
+  { shares, tolerance }: Position,
+  transaction: Pick<Transaction, "type" | "shares" | "amount">,
+): Position {
+  if (transaction.type === "buy") return { shares: shares + transaction.shares, tolerance };
+  if (transaction.type === "sell") {
+    const left = shares - transaction.shares;
+    return isWithin(Math.abs(left), tolerance) ? noPosition : { shares: left, tolerance };
+  }
+  if (transaction.type !== "split") return { shares, tolerance };
+  const ratio = transaction.shares / transaction.amount;
+  return {
+    shares: (shares * transaction.shares) / transaction.amount,
+    tolerance: Math.min(Math.max(tolerance * ratio, shareTolerance), largestTolerance),
+  };
+}
+
+// The exact number of shares that can be sold on a date, which can have endless decimals, and how
+// far over it a sale can go because of rounding.
+function exactSellable(transactions: Transaction[], symbol: string, date: string): Position {
+  let position = noPosition;
+  let lowest = Infinity;
+  // What one share on the date has become since, so later holdings are compared in the same units.
+  let growth = 1;
+  let { tolerance } = noPosition;
+  for (const transaction of sortByDate(transactions)) {
+    if (transaction.symbol !== symbol) continue;
+    if (transaction.date > date) {
+      lowest = Math.min(lowest, position.shares / growth);
+      if (transaction.type === "split") growth *= transaction.shares / transaction.amount;
+    }
+    position = positionAfter(position, transaction);
+    if (transaction.date <= date) ({ tolerance } = position);
+  }
+  return { shares: Math.min(lowest, position.shares / growth), tolerance };
 }
 
 // The most that can be sold on a date: the lowest holding from the end of that day onward, so a
 // backdated sale cannot use shares bought later or shares that a later sale already used.
+// Rounded down, so the limit shown is never more than the shares held.
 export function sellableShares(transactions: Transaction[], symbol: string, date: string): number {
-  let held = 0;
-  let lowest = Infinity;
-  // What one share on the date has become since, so later holdings are compared in the same units.
-  let growth = 1;
+  const { shares: exact } = exactSellable(transactions, symbol, date);
+  // The small addition keeps 6.9999999999, which is 7 stored inexactly, from becoming 6.999999.
+  return exact > shareTolerance ? Math.floor(exact * 1e6 + 0.001) / 1e6 : 0;
+}
+
+// How many shares short each sale is. Each is judged on its own, so one bad sale does not make
+// every later sale look wrong.
+function findShortSales(transactions: Transaction[]): Map<Transaction, number> {
+  const positions = new Map<string, Position>();
+  const short = new Map<Transaction, number>();
   for (const transaction of sortByDate(transactions)) {
-    if (transaction.symbol !== symbol) continue;
-    if (transaction.date > date) {
-      lowest = Math.min(lowest, held / growth);
-      if (transaction.type === "split") growth = sharesAfter(growth, transaction);
-    }
-    held = sharesAfter(held, transaction);
+    const after = positionAfter(positions.get(transaction.symbol) ?? noPosition, transaction);
+    if (after.shares < 0) short.set(transaction, -after.shares);
+    positions.set(transaction.symbol, { ...after, shares: Math.max(after.shares, 0) });
   }
-  const sellable = Math.min(lowest, held / growth);
-  return sellable > shareTolerance ? Number(sellable.toFixed(6)) : 0;
+  return short;
+}
+
+// Sales of more shares than were held at the time.
+export function findOversoldSales(transactions: Transaction[]): Transaction[] {
+  return [...findShortSales(transactions).keys()];
+}
+
+// The first sale that a change to the ledger leaves short, or shorter than it already was.
+function findSaleLeftShorter(before: Transaction[], after: Transaction[]): Transaction | null {
+  const alreadyShort = findShortSales(before);
+  for (const [sale, short] of findShortSales(after))
+    if (short > (alreadyShort.get(sale) ?? 0) + shareTolerance) return sale;
+  return null;
 }
 
 // The first later sale that would no longer have enough shares if this buy or split were deleted.
 export function findSaleNeeding(transactions: Transaction[], id: number): Transaction | null {
-  const ledger = sortByDate(transactions);
-  const removed = ledger.find((transaction) => transaction.id === id);
+  const removed = transactions.find((transaction) => transaction.id === id);
   if (removed?.type !== "buy" && removed?.type !== "split") return null;
-  let held = 0;
-  let afterRemoved = false;
-  for (const transaction of ledger) {
-    if (transaction === removed) {
-      afterRemoved = true;
-      continue;
-    }
-    if (transaction.symbol !== removed.symbol) continue;
-    held = sharesAfter(held, transaction);
-    if (transaction.type === "sell" && afterRemoved && held < -shareTolerance) return transaction;
-  }
-  return null;
+  return findSaleLeftShorter(
+    transactions,
+    transactions.filter((transaction) => transaction !== removed),
+  );
 }
 
-// Sales of more shares than were held at the time. Each is judged on its own, so one bad sale does
-// not make every later sale look wrong.
-export function findOversoldSales(transactions: Transaction[]): Transaction[] {
-  const held = new Map<string, number>();
-  return sortByDate(transactions).filter((transaction) => {
-    const after = sharesAfter(held.get(transaction.symbol) ?? 0, transaction);
-    held.set(transaction.symbol, Math.max(after, 0));
-    return after < -shareTolerance;
-  });
+// The user's own calendar date, as YYYY-MM-DD.
+export const today = (now = new Date()) =>
+  [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+
+function isRealDate(date: string): boolean {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  // Days that do not exist, such as February 31, roll over to another date.
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date);
 }
+
+export const largestSplit = 10000;
 
 function validateSplit(draft: TransactionDraft, existingTransactions: Transaction[]): string[] {
-  if (![draft.shares, draft.amount].every((value) => Number.isFinite(value) && value > 0))
-    return ["New and old shares must both be greater than zero for a split."];
-  if (draft.shares === draft.amount)
-    return ["New and old shares must be different, or the split changes nothing."];
-  // The dialog's default date is also in UTC.
-  if (draft.date > new Date().toISOString().slice(0, 10))
-    return ["This split has not happened yet. Record it on or after its date."];
-  const sameDay = ({ type, symbol, date }: Transaction) =>
-    type === "split" && symbol === draft.symbol && date === draft.date;
+  const { shares, amount, symbol, date } = draft;
+  if (![shares, amount].every((value) => Number.isFinite(value) && value > 0))
+    return [
+      "Enter both numbers from the split ratio, each above zero. For a 10-for-1 split, enter 10 and 1.",
+    ];
+  if (shares === amount)
+    return ["The two numbers are the same, so this split changes nothing. Check the ratio."];
+  if (Math.max(shares / amount, amount / shares) > largestSplit)
+    return ["Check the ratio. The largest split you can record is 10,000-for-1 or 1-for-10,000."];
+  if (draft.price || draft.fees)
+    return ["A split has no price or fees. Record a fee as a separate transaction."];
+  if (date > today()) return ["This split has not happened yet. Record it on or after its date."];
+  const sameDay = (item: Transaction) =>
+    item.type === "split" && item.symbol === symbol && item.date === date;
   if (existingTransactions.some(sameDay))
-    return [`A split for ${draft.symbol} on ${draft.date} is already recorded.`];
-  const alreadyOversold = new Set(findOversoldSales(existingTransactions));
-  const short = findOversoldSales([...existingTransactions, { ...draft, id: -1 }]).find(
-    (sale) => !alreadyOversold.has(sale),
-  );
+    return [
+      `A split for ${symbol} on ${dateLabel(date)} is already recorded. ` +
+        "To change it, delete it on the Activity page first.",
+    ];
+  const short = findSaleLeftShorter(existingTransactions, [
+    ...existingTransactions,
+    { ...draft, id: -1 },
+  ]);
   return short
     ? [
-        `This split would leave too few shares for your sale of ${short.shares} shares on ` +
-          `${short.date}. Check the split's date and numbers.`,
+        "With this split, you would not have enough shares for your sale of " +
+          `${short.shares} shares on ${dateLabel(short.date)}. Check the ratio and date. If your ` +
+          "trades already use the new share counts, do not record this split.",
       ]
     : [];
 }
@@ -228,11 +297,15 @@ export function validateTransaction(
   existingTransactions: Transaction[] = [],
   anyTicker = false,
 ): string[] {
+  if (!transactionTypes.includes(draft.type))
+    return [`Choose a transaction type: ${transactionTypes.join(", ")}.`];
   const errors: string[] = [];
-  if (!draft.type) errors.push("Choose a transaction type.");
-  if (!draft.date) errors.push("Choose a transaction date.");
+  let dateError = "";
+  if (!draft.date) dateError = "Choose a transaction date.";
   else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date))
-    errors.push("Use the YYYY-MM-DD format for the transaction date.");
+    dateError = "Use the YYYY-MM-DD format for the transaction date.";
+  else if (!isRealDate(draft.date)) dateError = `${draft.date} is not a real date.`;
+  if (dateError) errors.push(dateError);
   if (["buy", "sell", "split"].includes(draft.type)) {
     const use = draft.type === "split" ? "split" : "buy or sell";
     if (anyTicker && !tickerPattern.test(draft.symbol))
@@ -240,7 +313,8 @@ export function validateTransaction(
     if (!anyTicker && !supportedTickers.includes(draft.symbol))
       errors.push(`Use a supported ticker for a ${use}: ${supportedTickers.join(", ")}.`);
   }
-  if (draft.type === "split") errors.push(...validateSplit(draft, existingTransactions));
+  if (draft.type === "split" && !dateError)
+    errors.push(...validateSplit(draft, existingTransactions));
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.shares) || draft.shares <= 0))
     errors.push("Shares must be greater than zero for a buy or sell.");
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.price) || draft.price <= 0))
@@ -251,11 +325,12 @@ export function validateTransaction(
     (!Number.isFinite(draft.amount) || draft.amount <= 0)
   )
     errors.push("Amount must be greater than zero for this transaction type.");
-  if (draft.type === "sell" && draft.date) {
-    const sellable = sellableShares(existingTransactions, draft.symbol, draft.date);
-    if (draft.shares > sellable + shareTolerance)
+  if (draft.type === "sell" && !dateError) {
+    const { symbol, date } = draft;
+    const limit = exactSellable(existingTransactions, symbol, date);
+    if (!isWithin(draft.shares - limit.shares, limit.tolerance))
       errors.push(
-        `You can only sell up to ${sellable} shares of ${draft.symbol} on ${draft.date}. ` +
+        `You can only sell up to ${sellableShares(existingTransactions, symbol, date)} shares of ${draft.symbol} on ${draft.date}. ` +
           "Shares bought after that date, or needed for later sales, are not counted. " +
           "If the stock has split, record the split first.",
       );
@@ -263,40 +338,41 @@ export function validateTransaction(
   return errors;
 }
 
+// A position and what it cost.
+type Lot = Position & { cost: number };
+const noLot: Lot = { ...noPosition, cost: 0 };
+
+const averageCost = ({ shares, cost }: Lot) => (shares ? cost / shares : 0);
+
+function lotAfter(lot: Lot, transaction: Transaction): Lot {
+  const position = positionAfter(lot, transaction);
+  let { cost } = lot;
+  if (transaction.type === "buy") cost += transaction.shares * transaction.price + transaction.fees;
+  if (transaction.type === "sell")
+    cost = position.shares ? cost - averageCost(lot) * transaction.shares : 0;
+  return { ...position, cost };
+}
+
 export function calculateHoldings(
   transactions: Transaction[],
   priceMap: PriceMap = prices,
 ): Holding[] {
-  const values = new Map<string, { shares: number; cost: number }>();
+  const lots = new Map<string, Lot>();
+  for (const transaction of transactions)
+    if (["buy", "sell", "split"].includes(transaction.type))
+      lots.set(transaction.symbol, lotAfter(lots.get(transaction.symbol) ?? noLot, transaction));
 
-  transactions.forEach((transaction) => {
-    if (!["buy", "sell", "split"].includes(transaction.type)) return;
-
-    const value = values.get(transaction.symbol) ?? { shares: 0, cost: 0 };
-    if (transaction.type === "buy") {
-      value.shares += transaction.shares;
-      value.cost += transaction.shares * transaction.price + transaction.fees;
-    } else if (transaction.type === "split") {
-      value.shares = sharesAfter(value.shares, transaction);
-    } else {
-      const average = value.shares ? value.cost / value.shares : 0;
-      value.shares -= transaction.shares;
-      value.cost -= average * transaction.shares;
-    }
-    values.set(transaction.symbol, value);
-  });
-
-  return [...values.entries()]
-    .filter(([, value]) => value.shares > 0.000001)
-    .map(([symbol, value]) => {
+  return [...lots.entries()]
+    .filter(([, lot]) => lot.shares > shareTolerance)
+    .map(([symbol, lot]) => {
       const price = priceFor(symbol, priceMap);
-      const marketValue = price === null ? null : value.shares * price;
+      const marketValue = price === null ? null : lot.shares * price;
       return {
         symbol,
-        shares: value.shares,
-        averageCost: value.cost / value.shares,
+        shares: lot.shares,
+        averageCost: averageCost(lot),
         marketValue,
-        unrealized: marketValue === null ? null : marketValue - value.cost,
+        unrealized: marketValue === null ? null : marketValue - lot.cost,
       };
     });
 }
@@ -307,31 +383,17 @@ export function calculateReturns(transactions: Transaction[], priceMap: PriceMap
   let dividends = 0;
   let fees = 0;
   let explicitFees = 0;
-  const lots = new Map<string, { shares: number; cost: number }>();
+  const lots = new Map<string, Lot>();
 
   transactions.forEach((transaction) => {
     fees += transaction.fees;
     if (transaction.type === "dividend") dividends += transaction.amount;
     if (transaction.type === "fee") explicitFees += transaction.amount;
-    if (transaction.type === "buy") {
-      const lot = lots.get(transaction.symbol) ?? { shares: 0, cost: 0 };
-      lot.shares += transaction.shares;
-      lot.cost += transaction.shares * transaction.price + transaction.fees;
-      lots.set(transaction.symbol, lot);
-    }
-    if (transaction.type === "split") {
-      const lot = lots.get(transaction.symbol);
-      if (lot) lot.shares = sharesAfter(lot.shares, transaction);
-    }
-    if (transaction.type === "sell") {
-      const lot = lots.get(transaction.symbol) ?? { shares: 0, cost: 0 };
-      const average = lot.shares ? lot.cost / lot.shares : 0;
-      realized +=
-        transaction.shares * transaction.price - transaction.shares * average - transaction.fees;
-      lot.shares -= transaction.shares;
-      lot.cost -= transaction.shares * average;
-      lots.set(transaction.symbol, lot);
-    }
+    if (!["buy", "sell", "split"].includes(transaction.type)) return;
+    const lot = lots.get(transaction.symbol) ?? noLot;
+    if (transaction.type === "sell")
+      realized += transaction.shares * (transaction.price - averageCost(lot)) - transaction.fees;
+    lots.set(transaction.symbol, lotAfter(lot, transaction));
   });
 
   const unrealized = holdings.reduce((sum, holding) => sum + (holding.unrealized ?? 0), 0);

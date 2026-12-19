@@ -6,6 +6,7 @@ import {
   names,
   signedMoney,
   signedMoneyOrUnavailable,
+  shareCount,
   signSymbol,
   totalReturnLabel,
 } from "../format";
@@ -63,7 +64,7 @@ export function OverviewView({
           <strong className={gainClass(summary.totalReturn)}>
             {signedMoney(summary.totalReturn)}
           </strong>
-          <span className="metric-foot">Realized + unrealized + dividends</span>
+          <span className="metric-foot">Realized + unrealized + dividends - separate fees</span>
         </article>
         <article className="metric-card">
           <p>Unrealized P/L</p>
@@ -150,7 +151,7 @@ export function OverviewView({
                     <strong>{holding.symbol}</strong>
                     <small>{names[holding.symbol] || `${holding.symbol} position`}</small>
                   </td>
-                  <td>{holding.shares.toLocaleString()} shares</td>
+                  <td>{shareCount(holding.shares)} shares</td>
                   <td>{money(holding.averageCost)}</td>
                   <td>
                     <strong>{moneyOrUnavailable(holding.marketValue)}</strong>

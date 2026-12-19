@@ -211,7 +211,7 @@ export function Cockpit({
       const isNewTicker =
         draft.type === "buy" &&
         effectiveStatus(priceSnapshots[draft.symbol]) === "unavailable" &&
-        !transactions.some((item) => item.symbol === draft.symbol);
+        !transactions.some((item) => item.type === "buy" && item.symbol === draft.symbol);
       if (isNewTicker) {
         const check = await checkTicker(draft.symbol);
         if (check.snapshot) addQuote(check.snapshot);
@@ -503,8 +503,10 @@ export function Cockpit({
         >
           The sale of {dependentSale.shares} shares of {dependentSale.symbol} dated{" "}
           {dateLabel(dependentSale.date)} needs shares from this {transactionToDelete.type} dated{" "}
-          {dateLabel(transactionToDelete.date)}. Without them, your returns would be wrong. Delete
-          that sale first, then delete this {transactionToDelete.type}.
+          {dateLabel(transactionToDelete.date)}. Without them, your returns would be wrong. To
+          correct this {transactionToDelete.type}, first note the details of that sale. Delete the
+          sale, then the {transactionToDelete.type}, and add both again. Other later sales may also
+          need to be deleted first.
         </ConfirmDialog>
       )}
       {transactionToDelete && !dependentSale && (

@@ -11,7 +11,7 @@ export function DeleteAccountDialog({
   onClose: () => void;
 }) {
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -31,11 +31,11 @@ export function DeleteAccountDialog({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError("");
+    setErrors([]);
     setBusy(true);
     const result = await deleteAccount(password);
     setBusy(false);
-    if (result.error) setError(result.error.message);
+    if (result.error) setErrors([result.error.message]);
     else onDeleted();
   };
 
@@ -54,7 +54,7 @@ export function DeleteAccountDialog({
           This permanently deletes your sign-in, transactions, and watchlist. It cannot be undone.
           To keep a copy, cancel and use Export JSON on the Activity page first.
         </p>
-        <FormErrors errors={error ? [error] : []} />
+        <FormErrors errors={errors} />
         <form onSubmit={submit}>
           <label>
             Your password

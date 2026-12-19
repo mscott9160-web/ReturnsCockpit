@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
-import { money, shareCount } from "../format";
-import { calculateHoldings, previewSplit, sellableShares, supportedTickers } from "../portfolio";
+import { dateLabel, money, shareCount } from "../format";
+import {
+  calculateHoldings,
+  largestSplit,
+  previewSplit,
+  sellableShares,
+  supportedTickers,
+  today,
+} from "../portfolio";
 import type { Transaction, TransactionType } from "../portfolio";
 import { FormErrors } from "./FormErrors";
 import { TickerInput } from "./TickerInput";
@@ -29,7 +36,7 @@ export function TransactionDialog({
 }) {
   const [type, setType] = useState(start.type);
   const [symbol, setSymbol] = useState(start.symbol);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [newShares, setNewShares] = useState("");
   const [oldShares, setOldShares] = useState("1");
   const typeRef = useRef<HTMLSelectElement>(null);
@@ -45,6 +52,8 @@ export function TransactionDialog({
   }, [startsFilledIn, fallbackFocusRef]);
 
   const isSplit = type === "split";
+  // Splits are often recorded days later, so today would be a wrong guess that is easy to miss.
+  const date = chosenDate ?? (isSplit ? "" : today());
   const isTrade = type === "buy" || type === "sell";
   const ticker = symbol.trim().toUpperCase();
   const heldTickers = calculateHoldings(transactions).map((holding) => holding.symbol);
@@ -63,17 +72,38 @@ export function TransactionDialog({
       tickerHint = `You can record a sale of up to ${shareCount(sellableShares(transactions, ticker, date))} shares of ${ticker} on this date.`;
     else tickerHint = `You hold: ${heldTickers.join(", ")}.`;
   }
-  const preview = isSplit
-    ? previewSplit(transactions, {
-        type,
-        symbol: ticker,
-        date,
-        shares: Number(newShares),
-        amount: Number(oldShares),
-        price: 0,
-        fees: 0,
-      })
-    : null;
+  let splitResult = "";
+  let splitChangesHolding = false;
+  if (isSplit && Number(newShares) > 0 && Number(oldShares) > 0) {
+    const shares = Number(newShares);
+    const amount = Number(oldShares);
+    const draft = { type, symbol: ticker, date, shares, amount, price: 0, fees: 0 };
+    // While a year is being typed, the browser reports dates such as 0202-06-10.
+    const hasDate = date >= "1900";
+    const preview = hasDate ? previewSplit(transactions, draft) : null;
+    const isUsable = Math.max(shares / amount, amount / shares) <= largestSplit;
+    if (shares === amount) splitResult = "These numbers are the same, so nothing would change.";
+    else if (preview && isUsable) {
+      splitChangesHolding = true;
+      const after = shareCount(preview.after.shares);
+      const whole = Math.floor(Number(preview.after.shares.toFixed(6)));
+      const hasPartShare = whole !== Number(preview.after.shares.toFixed(6));
+      splitResult =
+        `On that date, ${shareCount(preview.before.shares)} shares at an average cost of ` +
+        `${money(preview.before.averageCost)} become ${after} shares at ` +
+        `${money(preview.after.averageCost)}. Your total cost stays the same. ` +
+        (hasPartShare
+          ? `Your brokerage may show ${whole ? `only ${shareCount(whole)}` : "no"} ` +
+            `${whole === 1 ? "share" : "shares"} if it paid cash for the part share. If so, save ` +
+            "this split, then record the part share as a sale. If the whole shares do not match, " +
+            "do not save."
+          : `Check that ${after} matches the share count your brokerage showed right after the ` +
+            "split. If it does not, do not save.");
+    } else if (ticker && hasDate && isUsable)
+      splitResult =
+        `You have no ${ticker} shares recorded before ${dateLabel(date)}, so this split would ` +
+        "change nothing. Check the ticker and date, or record your earlier buy first.";
+  }
   if (isSplit) tickerHint = heldTickers.length ? `You hold: ${heldTickers.join(", ")}.` : "";
   useEffect(() => {
     if (busy) return;
@@ -133,7 +163,7 @@ export function TransactionDialog({
           </label>
           <p className="muted">
             {isSplit
-              ? "A split changes how many shares you hold, not what you paid. Skip it if your earlier trades already use the new share counts."
+              ? "A split changes how many shares you hold, not what you paid. Some brokerages update your old trades for you. If the trades you entered already use the new share counts, do not record the split."
               : "Buy and sell use shares and price. Cash events use amount."}
           </p>
           <label>
@@ -151,18 +181,24 @@ export function TransactionDialog({
             {tickerHint}
           </p>
           <label>
-            Date
+            {isSplit ? "Date the split took effect" : "Date"}
             <input
               name="date"
               type="date"
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={(event) => setChosenDate(event.target.value)}
+              aria-describedby={isSplit ? "split-date-hint" : undefined}
             />
           </label>
+          {/* The keys stop React from carrying a typed value over to a different field. */}
           {isSplit ? (
-            <>
+            <Fragment key="split">
+              <p className="muted" id="split-date-hint">
+                Use the first day the stock traded at its new price, often called the effective date
+                or ex-date. Do not use the announcement or record date.
+              </p>
               <label>
-                New shares
+                New shares (the 10 in 10-for-1)
                 <input
                   name="shares"
                   type="number"
@@ -171,10 +207,11 @@ export function TransactionDialog({
                   placeholder="10"
                   value={newShares}
                   onChange={(event) => setNewShares(event.target.value)}
+                  aria-describedby="split-ratio-hint"
                 />
               </label>
               <label>
-                Old shares replaced
+                Old shares (the 1 in 10-for-1)
                 <input
                   name="amount"
                   type="number"
@@ -182,17 +219,25 @@ export function TransactionDialog({
                   step="any"
                   value={oldShares}
                   onChange={(event) => setOldShares(event.target.value)}
+                  aria-describedby="split-ratio-hint"
                 />
               </label>
-              <p className="muted" aria-live="polite">
-                {preview
-                  ? `On that date, ${shareCount(preview.before.shares)} shares at an average cost of ${money(preview.before.averageCost)} become ${shareCount(preview.after.shares)} shares at ${money(preview.after.averageCost)}. Your total cost stays the same.`
-                  : "For a 10-for-1 split, enter 10 and 1. For a 1-for-10 reverse split, enter 1 and 10."}
-                {!anyTicker && " Demo prices do not change after a split."}
+              <p className="muted" id="split-ratio-hint">
+                Enter the ratio from the notice, not the number of shares you own or received. For a
+                1-for-10 reverse split, enter 1 and 10.
               </p>
-            </>
+              <p className="split-result" aria-live="polite">
+                {splitResult}
+              </p>
+              {!anyTicker && splitChangesHolding && (
+                <p className="muted">
+                  Demo prices are made up and do not change after a split, so this holding&apos;s
+                  value and gain will look wrong after you save.
+                </p>
+              )}
+            </Fragment>
           ) : (
-            <>
+            <Fragment key="other">
               <label>
                 Shares
                 <input
@@ -222,7 +267,7 @@ export function TransactionDialog({
                 Fees
                 <input name="fees" type="number" min="0" step="any" defaultValue="0" />
               </label>
-            </>
+            </Fragment>
           )}
           <button className="primary-button modal-submit" type="submit" disabled={busy}>
             {busy ? "Saving..." : "Save transaction"}
