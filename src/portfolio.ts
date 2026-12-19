@@ -1,5 +1,7 @@
-export type TransactionType = "buy" | "sell" | "dividend" | "fee" | "deposit" | "withdrawal";
+export type TransactionType =
+  "buy" | "sell" | "split" | "dividend" | "fee" | "deposit" | "withdrawal";
 
+// A split gives `shares` new shares for every `amount` old ones, so 10-for-1 is shares 10, amount 1.
 export type Transaction = {
   id: number;
   type: TransactionType;
@@ -54,7 +56,12 @@ export function parseTransactions(input: string, anyTicker = false): Transaction
   if (!Array.isArray(records) || records.length === 0)
     throw new Error("The file must contain a non-empty transactions array.");
 
-  const rows: { transaction: Transaction; position: number; date: string }[] = [];
+  const rows: {
+    transaction: Transaction;
+    position: number;
+    date: string;
+    type: TransactionType;
+  }[] = [];
   for (const [index, record] of records.entries()) {
     if (!record || typeof record !== "object")
       throw new Error(`Transaction ${index + 1} must be an object.`);
@@ -84,7 +91,12 @@ export function parseTransactions(input: string, anyTicker = false): Transaction
     const normalized = transaction as Transaction;
     if (rows.some((row) => row.transaction.id === normalized.id))
       throw new Error(`Transaction ${index + 1} uses a duplicate id.`);
-    rows.push({ transaction: normalized, position: index + 1, date: normalized.date });
+    rows.push({
+      transaction: normalized,
+      position: index + 1,
+      date: normalized.date,
+      type: normalized.type,
+    });
   }
 
   // Files can list transactions in any order, so check them in date order. Errors still refer
@@ -100,47 +112,61 @@ export function parseTransactions(input: string, anyTicker = false): Transaction
 }
 
 // Matches the order used when a workspace is reloaded. The sort is stable, so transactions on
-// the same day keep the order in which they were added.
-export function sortByDate<T extends { date: string }>(items: T[]): T[] {
+// the same day keep the order in which they were added. Splits go first, because they take effect
+// before the market opens.
+export function sortByDate<T extends { date: string; type: TransactionType }>(items: T[]): T[] {
   return [...items].sort((left, right) =>
-    left.date < right.date ? -1 : left.date > right.date ? 1 : 0,
+    left.date === right.date
+      ? Number(right.type === "split") - Number(left.type === "split")
+      : left.date < right.date
+        ? -1
+        : 1,
   );
 }
 
 const shareTolerance = 0.000001;
+
+// The shares held after a transaction. Cash events leave them unchanged.
+function sharesAfter(held: number, { type, shares, amount }: Transaction): number {
+  if (type === "buy") return held + shares;
+  if (type === "sell") return held - shares;
+  return type === "split" ? (held * shares) / amount : held;
+}
 
 // The most that can be sold on a date: the lowest holding from the end of that day onward, so a
 // backdated sale cannot use shares bought later or shares that a later sale already used.
 export function sellableShares(transactions: Transaction[], symbol: string, date: string): number {
   let held = 0;
   let lowest = Infinity;
+  // What one share on the date has become since, so later holdings are compared in the same units.
+  let growth = 1;
   for (const transaction of sortByDate(transactions)) {
-    if (transaction.symbol !== symbol || !["buy", "sell"].includes(transaction.type)) continue;
-    if (transaction.date > date) lowest = Math.min(lowest, held);
-    held += transaction.type === "buy" ? transaction.shares : -transaction.shares;
+    if (transaction.symbol !== symbol) continue;
+    if (transaction.date > date) {
+      lowest = Math.min(lowest, held / growth);
+      if (transaction.type === "split") growth = sharesAfter(growth, transaction);
+    }
+    held = sharesAfter(held, transaction);
   }
-  const sellable = Math.min(lowest, held);
+  const sellable = Math.min(lowest, held / growth);
   return sellable > shareTolerance ? Number(sellable.toFixed(6)) : 0;
 }
 
-// The first later sale that would no longer have enough shares if this buy were deleted.
-export function findSaleNeedingBuy(transactions: Transaction[], id: number): Transaction | null {
+// The first later sale that would no longer have enough shares if this buy or split were deleted.
+export function findSaleNeeding(transactions: Transaction[], id: number): Transaction | null {
   const ledger = sortByDate(transactions);
-  const buy = ledger.find((transaction) => transaction.id === id);
-  if (buy?.type !== "buy") return null;
+  const removed = ledger.find((transaction) => transaction.id === id);
+  if (removed?.type !== "buy" && removed?.type !== "split") return null;
   let held = 0;
-  let afterBuy = false;
+  let afterRemoved = false;
   for (const transaction of ledger) {
-    if (transaction === buy) {
-      afterBuy = true;
+    if (transaction === removed) {
+      afterRemoved = true;
       continue;
     }
-    if (transaction.symbol !== buy.symbol) continue;
-    if (transaction.type === "buy") held += transaction.shares;
-    if (transaction.type === "sell") {
-      held -= transaction.shares;
-      if (afterBuy && held < -shareTolerance) return transaction;
-    }
+    if (transaction.symbol !== removed.symbol) continue;
+    held = sharesAfter(held, transaction);
+    if (transaction.type === "sell" && afterRemoved && held < -shareTolerance) return transaction;
   }
   return null;
 }
@@ -149,12 +175,51 @@ export function findSaleNeedingBuy(transactions: Transaction[], id: number): Tra
 // not make every later sale look wrong.
 export function findOversoldSales(transactions: Transaction[]): Transaction[] {
   const held = new Map<string, number>();
-  return sortByDate(transactions).filter(({ type, symbol, shares }) => {
-    if (type !== "buy" && type !== "sell") return false;
-    const after = (held.get(symbol) ?? 0) + (type === "buy" ? shares : -shares);
-    held.set(symbol, Math.max(after, 0));
+  return sortByDate(transactions).filter((transaction) => {
+    const after = sharesAfter(held.get(transaction.symbol) ?? 0, transaction);
+    held.set(transaction.symbol, Math.max(after, 0));
     return after < -shareTolerance;
   });
+}
+
+function validateSplit(draft: TransactionDraft, existingTransactions: Transaction[]): string[] {
+  if (![draft.shares, draft.amount].every((value) => Number.isFinite(value) && value > 0))
+    return ["New and old shares must both be greater than zero for a split."];
+  if (draft.shares === draft.amount)
+    return ["New and old shares must be different, or the split changes nothing."];
+  // The dialog's default date is also in UTC.
+  if (draft.date > new Date().toISOString().slice(0, 10))
+    return ["This split has not happened yet. Record it on or after its date."];
+  const sameDay = ({ type, symbol, date }: Transaction) =>
+    type === "split" && symbol === draft.symbol && date === draft.date;
+  if (existingTransactions.some(sameDay))
+    return [`A split for ${draft.symbol} on ${draft.date} is already recorded.`];
+  const alreadyOversold = new Set(findOversoldSales(existingTransactions));
+  const short = findOversoldSales([...existingTransactions, { ...draft, id: -1 }]).find(
+    (sale) => !alreadyOversold.has(sale),
+  );
+  return short
+    ? [
+        `This split would leave too few shares for your sale of ${short.shares} shares on ` +
+          `${short.date}. Check the split's date and numbers.`,
+      ]
+    : [];
+}
+
+export const splitLabel = ({ shares, amount }: TransactionDraft) => `${shares}-for-${amount}`;
+
+// The holding just before and after a split, or null if there is nothing to show.
+export function previewSplit(
+  transactions: Transaction[],
+  draft: TransactionDraft,
+): { before: Holding; after: Holding } | null {
+  if (!(draft.shares > 0 && draft.amount > 0)) return null;
+  const earlier = sortByDate(transactions).filter(
+    ({ symbol, date }) => symbol === draft.symbol && date < draft.date,
+  );
+  const [before] = calculateHoldings(earlier);
+  const [after] = calculateHoldings([...earlier, { ...draft, id: -1 }]);
+  return before && after ? { before, after } : null;
 }
 
 // Pass anyTicker when live prices are available. The local demo only has prices for a few tickers.
@@ -168,12 +233,14 @@ export function validateTransaction(
   if (!draft.date) errors.push("Choose a transaction date.");
   else if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date))
     errors.push("Use the YYYY-MM-DD format for the transaction date.");
-  if (["buy", "sell"].includes(draft.type)) {
+  if (["buy", "sell", "split"].includes(draft.type)) {
+    const use = draft.type === "split" ? "split" : "buy or sell";
     if (anyTicker && !tickerPattern.test(draft.symbol))
-      errors.push("Enter a valid US-style ticker for a buy or sell, such as AAPL.");
+      errors.push(`Enter a valid US-style ticker for a ${use}, such as AAPL.`);
     if (!anyTicker && !supportedTickers.includes(draft.symbol))
-      errors.push(`Use a supported ticker for a buy or sell: ${supportedTickers.join(", ")}.`);
+      errors.push(`Use a supported ticker for a ${use}: ${supportedTickers.join(", ")}.`);
   }
+  if (draft.type === "split") errors.push(...validateSplit(draft, existingTransactions));
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.shares) || draft.shares <= 0))
     errors.push("Shares must be greater than zero for a buy or sell.");
   if (["buy", "sell"].includes(draft.type) && (!Number.isFinite(draft.price) || draft.price <= 0))
@@ -189,7 +256,8 @@ export function validateTransaction(
     if (draft.shares > sellable + shareTolerance)
       errors.push(
         `You can only sell up to ${sellable} shares of ${draft.symbol} on ${draft.date}. ` +
-          "Shares bought after that date, or needed for later sales, are not counted.",
+          "Shares bought after that date, or needed for later sales, are not counted. " +
+          "If the stock has split, record the split first.",
       );
   }
   return errors;
@@ -202,12 +270,14 @@ export function calculateHoldings(
   const values = new Map<string, { shares: number; cost: number }>();
 
   transactions.forEach((transaction) => {
-    if (!["buy", "sell"].includes(transaction.type)) return;
+    if (!["buy", "sell", "split"].includes(transaction.type)) return;
 
     const value = values.get(transaction.symbol) ?? { shares: 0, cost: 0 };
     if (transaction.type === "buy") {
       value.shares += transaction.shares;
       value.cost += transaction.shares * transaction.price + transaction.fees;
+    } else if (transaction.type === "split") {
+      value.shares = sharesAfter(value.shares, transaction);
     } else {
       const average = value.shares ? value.cost / value.shares : 0;
       value.shares -= transaction.shares;
@@ -248,6 +318,10 @@ export function calculateReturns(transactions: Transaction[], priceMap: PriceMap
       lot.shares += transaction.shares;
       lot.cost += transaction.shares * transaction.price + transaction.fees;
       lots.set(transaction.symbol, lot);
+    }
+    if (transaction.type === "split") {
+      const lot = lots.get(transaction.symbol);
+      if (lot) lot.shares = sharesAfter(lot.shares, transaction);
     }
     if (transaction.type === "sell") {
       const lot = lots.get(transaction.symbol) ?? { shares: 0, cost: 0 };

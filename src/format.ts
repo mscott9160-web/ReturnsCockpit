@@ -43,5 +43,8 @@ export const initials = (email: string | undefined) => {
     .map((part) => part[0].toUpperCase())
     .join("");
 };
+// Share counts can be fractions after a reverse split.
+export const shareCount = (value: number) =>
+  value.toLocaleString("en-US", { maximumFractionDigits: 6 });
 export const dateLabel = (date: string) =>
   new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });

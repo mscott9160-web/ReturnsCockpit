@@ -63,6 +63,7 @@ These files hold users' financial records and account details. Keep them encrypt
 | Confirmation or reset emails do not arrive | Supabase Auth logs and the email service | Supabase's built-in email is for testing only. Use your own email service |
 | Links in emails open the wrong page | Supabase, Authentication, URL Configuration | Correct the Site URL and redirect list |
 | No live prices for anyone | `market-data` logs in Supabase, then the provider's status | Old prices stay visible and labeled. Check the provider key and plan |
+| "Could not save transaction" for a stock split only | That migration `0005` is applied | Apply it |
 | "The quote limit could not be checked" | That migration `0004` is applied | Apply it |
 | "Quote limit reached" often | Number of active users | Get a larger provider plan, then raise the limits |
 | A key was exposed | Where it was used | Replace it at the provider, then run `supabase secrets set` |

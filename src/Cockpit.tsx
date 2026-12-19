@@ -18,10 +18,11 @@ import { checkTicker } from "./liveMarketData";
 import { effectiveStatus, summarizePrices } from "./marketData";
 import {
   calculateReturns,
-  findSaleNeedingBuy,
+  findSaleNeeding,
   parseTransactions,
   serializeTransactions,
   sortByDate,
+  splitLabel,
   validateTransaction,
 } from "./portfolio";
 import type { Transaction, TransactionType } from "./portfolio";
@@ -232,12 +233,12 @@ export function Cockpit({
     closeTransactionModal();
   };
 
-  const saleNeedingBuy = transactionToDelete
-    ? findSaleNeedingBuy(transactions, transactionToDelete.id)
+  const dependentSale = transactionToDelete
+    ? findSaleNeeding(transactions, transactionToDelete.id)
     : null;
 
   const removeTransaction = async () => {
-    if (!transactionToDelete || saleNeedingBuy) return;
+    if (!transactionToDelete || dependentSale) return;
     const id = transactionToDelete.id;
     if (workspaceId) {
       setErrors([]);
@@ -492,21 +493,21 @@ export function Cockpit({
           onClose={closeTransactionModal}
         />
       )}
-      {transactionToDelete && saleNeedingBuy && (
+      {transactionToDelete && dependentSale && (
         <ConfirmDialog
-          title="This buy cannot be deleted yet"
+          title={`This ${transactionToDelete.type} cannot be deleted yet`}
           confirmLabel="Delete"
           busy={false}
           errors={[]}
           onCancel={closeConfirmDialog}
         >
-          The sale of {saleNeedingBuy.shares} shares of {saleNeedingBuy.symbol} dated{" "}
-          {dateLabel(saleNeedingBuy.date)} needs shares from this buy dated{" "}
+          The sale of {dependentSale.shares} shares of {dependentSale.symbol} dated{" "}
+          {dateLabel(dependentSale.date)} needs shares from this {transactionToDelete.type} dated{" "}
           {dateLabel(transactionToDelete.date)}. Without them, your returns would be wrong. Delete
-          that sale first, then delete this buy.
+          that sale first, then delete this {transactionToDelete.type}.
         </ConfirmDialog>
       )}
-      {transactionToDelete && !saleNeedingBuy && (
+      {transactionToDelete && !dependentSale && (
         <ConfirmDialog
           title="Delete transaction?"
           confirmLabel="Delete"
@@ -520,7 +521,9 @@ export function Cockpit({
           {dateLabel(transactionToDelete.date)}.{" "}
           {transactionToDelete.type === "buy" || transactionToDelete.type === "sell"
             ? `${transactionToDelete.shares} shares at ${money(transactionToDelete.price)}`
-            : money(transactionToDelete.amount)}
+            : transactionToDelete.type === "split"
+              ? `${splitLabel(transactionToDelete)} stock split`
+              : money(transactionToDelete.amount)}
           . This cannot be undone.
         </ConfirmDialog>
       )}

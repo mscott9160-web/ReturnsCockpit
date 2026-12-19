@@ -126,6 +126,37 @@ test("same-day transactions keep their order after a reload", async ({ page }) =
   await expect(ledgerRows(page)).toHaveText(rows);
 });
 
+test("a stock split is saved and imported", async ({ page }) => {
+  const { email } = await createUser();
+  await page.goto("/");
+  await signIn(page, email);
+  await importLedger(page, [trade(1, "buy", "2026-01-10", 10, 500, "NVDA")]);
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Type").selectOption("split");
+  await dialog.getByLabel("Ticker").fill("NVDA");
+  await dialog.getByLabel("Date").fill("2026-01-12");
+  await dialog.getByLabel("New shares").fill("10");
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog).toHaveCount(0);
+  const rows = [/Split.*NVDA.*10-for-1/, /Buy.*10 shares/];
+  await page.reload();
+  await openView(page, "Portfolio");
+  await expect(page.getByRole("cell", { name: "100", exact: true })).toBeVisible();
+  await openView(page, "Activity");
+  await expect(ledgerRows(page)).toHaveText(rows);
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON" }).click();
+  const file = await (await download).path();
+  await page.locator("input[type=file]").setInputFiles(file);
+  await page.getByRole("button", { name: "Replace ledger" }).click();
+  await expect(page.getByText("Imported 2 transactions")).toBeVisible();
+  await page.reload();
+  await openView(page, "Activity");
+  await expect(ledgerRows(page)).toHaveText(rows);
+});
+
 test("a workspace that fails to load hides the dashboard and can be retried", async ({ page }) => {
   const { email } = await createUser();
   await page.goto("/");

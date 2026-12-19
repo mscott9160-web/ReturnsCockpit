@@ -1,4 +1,5 @@
 import { dateLabel, money } from "../format";
+import { splitLabel } from "../portfolio";
 import type { Transaction } from "../portfolio";
 
 // Newest first. Pass a limit to show only the latest entries.
@@ -19,7 +20,7 @@ export function ActivityList({
         .map((transaction) => (
           <div className="activity-row" key={transaction.id}>
             <span className="activity-icon">
-              {transaction.type === "buy" ? "+" : transaction.type === "sell" ? "-" : "$"}
+              {{ buy: "+", sell: "-", split: ":" }[transaction.type as string] ?? "$"}
             </span>
             <span>
               <strong>
@@ -31,7 +32,9 @@ export function ActivityList({
             <strong>
               {transaction.type === "buy" || transaction.type === "sell"
                 ? `${transaction.shares} shares`
-                : money(transaction.amount)}
+                : transaction.type === "split"
+                  ? splitLabel(transaction)
+                  : money(transaction.amount)}
             </strong>
             <button
               className="delete-button"

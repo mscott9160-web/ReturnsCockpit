@@ -15,6 +15,7 @@ Without an account, the site is a demo. Its prices are made up and labeled **Dem
 | Type | What to enter |
 | --- | --- |
 | Buy, sell | Ticker, date, shares, price per share, and any fees |
+| Stock split | Ticker, date the split took effect, new shares, and how many old shares they replaced |
 | Dividend | Amount received |
 | Fee | Amount paid, for a fee that is not part of a trade |
 | Deposit, withdrawal | Amount. These do not change your returns |
@@ -22,7 +23,18 @@ Without an account, the site is a demo. Its prices are made up and labeled **Dem
 - You can add any US-listed ticker that the price provider covers.
 - You cannot sell more shares than you held on that date.
 - To correct a transaction, delete it on the **Activity** page and add it again.
-- A buy cannot be deleted while a later sale needs its shares. Delete the sale first.
+- A buy or split cannot be deleted while a later sale needs its shares. Delete the sale first.
+
+### Stock splits
+
+The app does not find splits for you. Until you record one, the holding shows a loss that did not happen. After a 10-for-1 split, for example, it looks like a 90% loss.
+
+- For a 10-for-1 split, enter 10 new shares for every 1 old share. For a 1-for-10 reverse split, enter 1 and 10.
+- Your share count and average cost change. Your total cost and returns do not.
+- The split applies before any trades you recorded for the same day.
+- Enter your trades as they happened at the time. Some brokerages rewrite old trades with the new share counts. If yours did, do not record the split, or it will be counted twice.
+- If your brokerage paid cash for part of a share, record that as a sale.
+- In the demo, the made-up prices do not change after a split, so the value jumps.
 
 ## How returns are calculated
 
@@ -52,7 +64,9 @@ These figures are not tax figures. Your brokerage may use another method, such a
 
 **Why does it say "Quote limit reached"?** Prices are shared between everyone using the app. Wait a minute and refresh. Tickers without a price are updated first.
 
-**Why does it say "Returns may be misleading"?** Your records show more shares sold than owned. Add the missing buy, or delete the sale if it is wrong.
+**Why does it say "Returns may be misleading"?** Your records show more shares sold than owned. Add the missing buy or stock split, or delete the sale if it is wrong.
+
+**Why does a holding show a large loss overnight?** The stock may have split. Check your brokerage, then record the split. See Stock splits above.
 
 **I forgot my password.** Choose **Forgot your password?** on the sign-in page and open the link in the email.
 

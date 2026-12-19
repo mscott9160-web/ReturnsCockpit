@@ -4,7 +4,7 @@ import {
   calculateHoldings,
   calculateReturns,
   findOversoldSales,
-  findSaleNeedingBuy,
+  findSaleNeeding,
   parseTransactions,
   serializeTransactions,
   sortByDate,
@@ -206,13 +206,13 @@ test("finds the first sale that depends on a buy", () => {
   ];
   const later = transaction({ id: 4, type: "sell", date: "2026-01-20", shares: 10, price: 100 });
 
-  assert.equal(findSaleNeedingBuy(ledger, 1), null);
-  assert.equal(findSaleNeedingBuy([later, ...ledger], 1)?.id, 4);
-  assert.equal(findSaleNeedingBuy([later, ...ledger], 2)?.id, 4);
-  assert.equal(findSaleNeedingBuy([later, ...ledger], 5), null);
-  assert.equal(findSaleNeedingBuy([later, ...ledger], 6), null);
-  assert.equal(findSaleNeedingBuy([later, ...ledger], 3), null);
-  assert.equal(findSaleNeedingBuy([later, ...ledger], 99), null);
+  assert.equal(findSaleNeeding(ledger, 1), null);
+  assert.equal(findSaleNeeding([later, ...ledger], 1)?.id, 4);
+  assert.equal(findSaleNeeding([later, ...ledger], 2)?.id, 4);
+  assert.equal(findSaleNeeding([later, ...ledger], 5), null);
+  assert.equal(findSaleNeeding([later, ...ledger], 6), null);
+  assert.equal(findSaleNeeding([later, ...ledger], 3), null);
+  assert.equal(findSaleNeeding([later, ...ledger], 99), null);
 });
 
 test("fractional shares can be sold in full", () => {

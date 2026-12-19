@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
-import { calculateHoldings, sellableShares, supportedTickers } from "../portfolio";
+import { money, shareCount } from "../format";
+import { calculateHoldings, previewSplit, sellableShares, supportedTickers } from "../portfolio";
 import type { Transaction, TransactionType } from "../portfolio";
 import { FormErrors } from "./FormErrors";
 import { TickerInput } from "./TickerInput";
@@ -29,6 +30,8 @@ export function TransactionDialog({
   const [type, setType] = useState(start.type);
   const [symbol, setSymbol] = useState(start.symbol);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newShares, setNewShares] = useState("");
+  const [oldShares, setOldShares] = useState("1");
   const typeRef = useRef<HTMLSelectElement>(null);
   const sharesRef = useRef<HTMLInputElement>(null);
   const startsFilledIn = start.symbol !== "";
@@ -41,6 +44,7 @@ export function TransactionDialog({
     };
   }, [startsFilledIn, fallbackFocusRef]);
 
+  const isSplit = type === "split";
   const isTrade = type === "buy" || type === "sell";
   const ticker = symbol.trim().toUpperCase();
   const heldTickers = calculateHoldings(transactions).map((holding) => holding.symbol);
@@ -56,9 +60,21 @@ export function TransactionDialog({
   if (type === "sell") {
     if (heldTickers.length === 0) tickerHint = "You have no holdings to sell. Record a buy first.";
     else if (recordedTickers.includes(ticker) && date)
-      tickerHint = `You can record a sale of up to ${sellableShares(transactions, ticker, date).toLocaleString("en-US", { maximumFractionDigits: 6 })} shares of ${ticker} on this date.`;
+      tickerHint = `You can record a sale of up to ${shareCount(sellableShares(transactions, ticker, date))} shares of ${ticker} on this date.`;
     else tickerHint = `You hold: ${heldTickers.join(", ")}.`;
   }
+  const preview = isSplit
+    ? previewSplit(transactions, {
+        type,
+        symbol: ticker,
+        date,
+        shares: Number(newShares),
+        amount: Number(oldShares),
+        price: 0,
+        fees: 0,
+      })
+    : null;
+  if (isSplit) tickerHint = heldTickers.length ? `You hold: ${heldTickers.join(", ")}.` : "";
   useEffect(() => {
     if (busy) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -108,19 +124,24 @@ export function TransactionDialog({
             >
               <option value="buy">Buy</option>
               <option value="sell">Sell</option>
+              <option value="split">Stock split</option>
               <option value="dividend">Dividend</option>
               <option value="fee">Fee</option>
               <option value="deposit">Deposit</option>
               <option value="withdrawal">Withdrawal</option>
             </select>
           </label>
-          <p className="muted">Buy and sell use shares and price. Cash events use amount.</p>
+          <p className="muted">
+            {isSplit
+              ? "A split changes how many shares you hold, not what you paid. Skip it if your earlier trades already use the new share counts."
+              : "Buy and sell use shares and price. Cash events use amount."}
+          </p>
           <label>
             Ticker
             <TickerInput
               name="symbol"
               placeholder="AAPL"
-              symbols={type === "sell" ? heldTickers : buyTickers}
+              symbols={type === "sell" || isSplit ? heldTickers : buyTickers}
               value={symbol}
               onChange={(event) => setSymbol(event.target.value)}
               aria-describedby="ticker-hint"
@@ -138,29 +159,71 @@ export function TransactionDialog({
               onChange={(event) => setDate(event.target.value)}
             />
           </label>
-          <label>
-            Shares
-            <input
-              ref={sharesRef}
-              name="shares"
-              type="number"
-              min="0"
-              step="any"
-              placeholder="10"
-            />
-          </label>
-          <label>
-            Price per share
-            <input name="price" type="number" min="0" step="any" placeholder="195.64" />
-          </label>
-          <label>
-            Amount
-            <input name="amount" type="number" min="0" step="any" placeholder="Optional total" />
-          </label>
-          <label>
-            Fees
-            <input name="fees" type="number" min="0" step="any" defaultValue="0" />
-          </label>
+          {isSplit ? (
+            <>
+              <label>
+                New shares
+                <input
+                  name="shares"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="10"
+                  value={newShares}
+                  onChange={(event) => setNewShares(event.target.value)}
+                />
+              </label>
+              <label>
+                Old shares replaced
+                <input
+                  name="amount"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={oldShares}
+                  onChange={(event) => setOldShares(event.target.value)}
+                />
+              </label>
+              <p className="muted" aria-live="polite">
+                {preview
+                  ? `On that date, ${shareCount(preview.before.shares)} shares at an average cost of ${money(preview.before.averageCost)} become ${shareCount(preview.after.shares)} shares at ${money(preview.after.averageCost)}. Your total cost stays the same.`
+                  : "For a 10-for-1 split, enter 10 and 1. For a 1-for-10 reverse split, enter 1 and 10."}
+                {!anyTicker && " Demo prices do not change after a split."}
+              </p>
+            </>
+          ) : (
+            <>
+              <label>
+                Shares
+                <input
+                  ref={sharesRef}
+                  name="shares"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="10"
+                />
+              </label>
+              <label>
+                Price per share
+                <input name="price" type="number" min="0" step="any" placeholder="195.64" />
+              </label>
+              <label>
+                Amount
+                <input
+                  name="amount"
+                  type="number"
+                  min="0"
+                  step="any"
+                  placeholder="Optional total"
+                />
+              </label>
+              <label>
+                Fees
+                <input name="fees" type="number" min="0" step="any" defaultValue="0" />
+              </label>
+            </>
+          )}
           <button className="primary-button modal-submit" type="submit" disabled={busy}>
             {busy ? "Saving..." : "Save transaction"}
           </button>
