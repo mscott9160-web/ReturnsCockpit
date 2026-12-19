@@ -55,14 +55,15 @@ test("the demo works under the hosted security headers", async ({ page }) => {
   );
   expect(outside).toBe("blocked");
   // Chrome writes "Content Security Policy", Firefox "Content-Security-Policy".
-  expect(problems.splice(0).join()).toMatch(/Content.Security.Policy/);
+  // The message can arrive after the request fails.
+  await expect.poll(() => problems.join()).toMatch(/Content.Security.Policy/);
 
   await expect(page.locator("tbody tr").first()).toBeVisible();
   for (const view of ["Portfolio", "Watchlist", "Activity"]) await openView(page, view);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export JSON" }).click();
   expect((await download).suggestedFilename()).toBe("foliorecap-transactions.json");
-  expect(problems).toEqual([]);
+  expect(problems.filter((text) => !text.includes("https://example.com"))).toEqual([]);
 });
 
 test("gain and loss text is readable on light and dark cards", async ({ page }) => {
