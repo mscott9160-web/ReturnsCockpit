@@ -11,7 +11,7 @@ import {
   test,
   trade,
 } from "./helpers.ts";
-import { createUser, emailLink, password, signIn } from "./local-supabase.ts";
+import { createUser, emailLink, expectSignedIn, password, signIn } from "./local-supabase.ts";
 
 const transactionsApi = "**/rest/v1/transactions*";
 
@@ -49,7 +49,7 @@ test("sign-up requires confirming age and country", async ({ page }) => {
 
   await confirmation.check();
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("Signed in workspace")).toBeVisible();
+  await expectSignedIn(page);
   expect(requests).toHaveLength(1);
   expect(JSON.parse(requests[0]).data.eligibility_confirmed_at).toMatch(/^\d{4}-\d\d-\d\dT/);
 });
@@ -234,7 +234,7 @@ test("a forgotten password can be reset from an email link", async ({ page }) =>
   await expect(page.getByText("Signed in workspace")).toHaveCount(0);
   await page.getByLabel(/^New password/).fill("a-different-password");
   await page.getByRole("button", { name: "Save new password" }).click();
-  await expect(page.getByText("Signed in workspace")).toBeVisible();
+  await expectSignedIn(page);
   await page.getByRole("button", { name: "Sign out" }).click();
   await signIn(page, email, "a-different-password");
 

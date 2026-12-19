@@ -43,11 +43,15 @@ export async function emailLink(address: string): Promise<string> {
   throw new Error("No email arrived in the local inbox.");
 }
 
+// The label is hidden on phones, but always present.
+export const expectSignedIn = (page: Page) =>
+  expect(page.locator(".workspace-status")).toHaveText("Signed in workspace");
+
 export async function signIn(page: Page, email: string, secret = password) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(secret);
   await page.locator(".auth-submit").click();
-  await expect(page.getByText("Signed in workspace")).toBeVisible();
+  await expectSignedIn(page);
 }
 
 export async function createUser() {

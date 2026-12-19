@@ -25,6 +25,8 @@ const demoDevices = [
   ...(process.env.CI ? ["Desktop Firefox", "Desktop Safari", "iPhone 15"] : []),
 ];
 
+const signedInDevices = process.env.CI ? ["Desktop Firefox", "Desktop Safari", "iPhone 15"] : [];
+
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
@@ -37,6 +39,12 @@ export default defineConfig({
           testMatch: ["signed-in.spec.ts", "access.spec.ts", "large-ledger.spec.ts"],
           use: { baseURL: "http://localhost:4188" },
         },
+        // The access tests use no browser, so they run only once, above.
+        ...signedInDevices.map((device) => ({
+          name: device,
+          testMatch: ["signed-in.spec.ts", "large-ledger.spec.ts"],
+          use: { ...devices[device], baseURL: "http://localhost:4188" },
+        })),
       ]
     : demoDevices.map((device) => ({
         name: device,
