@@ -196,7 +196,11 @@ test("a sale is limited to shares held on its date", async ({ page }) => {
   await fillTrade(page, { ...sale, date: "2026-01-12", shares: 6 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  const rows = [/Sell.*Jan 20.*4 shares/, /Sell.*Jan 12.*6 shares/, /Buy.*Jan 10.*10 shares/];
+  const rows = [
+    /Sell.*Jan 20, 2026.*4 shares/,
+    /Sell.*Jan 12, 2026.*6 shares/,
+    /Buy.*Jan 10, 2026.*10 shares/,
+  ];
   await expect(ledgerRows(page)).toHaveText(rows);
   await page.reload();
   await expect(metric(page, "Realized P/L").last()).toHaveText("+$380.00");
@@ -230,7 +234,7 @@ test("a buy needed by a later sale cannot be deleted", async ({ page }) => {
   const deleteBuy = page.getByRole("button", { name: "Delete buy transaction" });
   await deleteBuy.click();
   const dialog = page.getByRole("alertdialog", { name: "This buy cannot be deleted yet" });
-  await expect(dialog).toContainText("The sale of 6 shares of MSFT dated Jan 12");
+  await expect(dialog).toContainText("The sale of 6 shares of MSFT dated Jan 12, 2026");
   await expect(dialog.getByRole("button")).toHaveText(["Close"]);
   await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
   await page.keyboard.press("Escape");
@@ -280,7 +284,7 @@ test("a stock split keeps the cost and changes the share count", async ({ page }
   await openView(page, "Activity");
   await page.getByRole("button", { name: "Delete split transaction" }).click();
   const blocked = page.getByRole("alertdialog", { name: "This split cannot be deleted yet" });
-  await expect(blocked).toContainText("The sale of 40 shares of NVDA dated Jan 15");
+  await expect(blocked).toContainText("The sale of 40 shares of NVDA dated Jan 15, 2026");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Delete sell transaction" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();

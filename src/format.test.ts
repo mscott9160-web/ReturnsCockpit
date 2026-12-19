@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gainClass, totalReturnLabel, greeting, initials, signedMoney } from "./format.ts";
+import {
+  dateLabel,
+  gainClass,
+  totalReturnLabel,
+  greeting,
+  initials,
+  signedMoney,
+} from "./format.ts";
 
 test("the greeting follows the time of day", () => {
   const at = (hour: number) => greeting(new Date(2026, 0, 5, hour));
@@ -38,4 +45,10 @@ test("initials come from the email name, with a neutral mark for the local demo"
   assert.equal(initials("sam42@example.com"), "S");
   assert.equal(initials("42@example.com"), "?");
   assert.equal(initials(undefined), "D");
+});
+
+test("dates show their year and stay on the day entered", () => {
+  assert.equal(dateLabel("2024-06-10"), "Jun 10, 2024");
+  assert.equal(dateLabel("2026-01-01"), "Jan 1, 2026");
+  assert.equal(dateLabel("2025-12-31"), "Dec 31, 2025");
 });
