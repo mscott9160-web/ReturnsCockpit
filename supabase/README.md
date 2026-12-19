@@ -20,7 +20,7 @@ Authenticated app state loads through this module, and adding or deleting a tran
    supabase link --project-ref YOUR_PROJECT_REF
    ```
 
-4. Apply the migrations before running the app against the project. All are required: without `0002`, Postgres rejects workspace queries with an infinite-recursion policy error, without `0003`, loading transactions fails because `ledger_order` is missing, and without `0004`, the quote function refuses every request. Apply `0004` before deploying that function:
+4. Apply the migrations before running the app against the project. All are required: without `0002`, Postgres rejects workspace queries with an infinite-recursion policy error, without `0003`, loading transactions fails because `ledger_order` is missing, without `0004`, the quote function refuses every request, and without `0005`, stock splits cannot be saved. Apply `0004` before deploying that function:
 
    ```sh
    supabase db push
@@ -65,6 +65,7 @@ The browser boundary in `src/liveMarketData.ts` requires Supabase configuration 
 - A workspace owner should create the initial `workspace_members` row for themselves after creating a workspace. The owner is also recognized through `workspaces.owner_id` for workspace and membership rows, but transactions and watchlists require the membership row.
 - Members can read and write workspace transactions and watchlists. Workspace owners alone can update or delete a workspace and manage membership rows.
 - The policies assume requests use Supabase Auth and `auth.uid()` is populated. Service-role operations bypass RLS and must remain server-side.
+- A `split` row gives `shares` new shares for every `amount` old ones. Its price and fees are zero.
 - Amounts and prices use PostgreSQL `numeric`; transaction currency defaults to `USD` but remains explicit for future multi-currency support.
 
 ## Secrets

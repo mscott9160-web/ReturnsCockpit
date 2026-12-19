@@ -16,8 +16,8 @@ export function LedgerWarning({ transactions }: { transactions: Transaction[] })
     <p className="unpriced-note">
       <strong>Returns may be misleading.</strong> Your records show more shares sold than owned:{" "}
       {listed}
-      {sales.length > 3 && `; and ${sales.length - 3} more`}. Add the missing earlier buy, or delete
-      the sale on the Activity page if it is wrong.
+      {sales.length > 3 && `; and ${sales.length - 3} more`}. Add the missing earlier buy or stock
+      split, or delete the sale on the Activity page if it is wrong.
     </p>
   );
 }

@@ -243,6 +243,53 @@ test("a buy needed by a later sale cannot be deleted", async ({ page }) => {
   await expect(ledgerRows(page)).toHaveCount(0);
 });
 
+test("a stock split keeps the cost and changes the share count", async ({ page }) => {
+  await importLedger(page, [trade(1, "buy", "2026-01-10", 10, 500, "NVDA")]);
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add transaction" });
+  await dialog.getByLabel("Type").selectOption("split");
+  await expect(dialog.getByLabel("Price per share")).toHaveCount(0);
+  await dialog.getByLabel("Ticker").fill("nvda");
+  await dialog.getByLabel("Date").fill("2026-01-12");
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("must both be greater than zero");
+  await dialog.getByLabel("New shares").fill("10");
+  await expect(dialog).toContainText(
+    "10 shares at an average cost of $500.00 become 100 shares at $50.00",
+  );
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(ledgerRows(page)).toHaveText([/Split.*NVDA.*10-for-1/, /Buy.*10 shares/]);
+
+  await page.reload();
+  await openView(page, "Portfolio");
+  const row = page.getByRole("row").filter({ hasText: "NVDA" });
+  await expect(row.getByRole("cell", { name: "100", exact: true })).toBeVisible();
+  // 100 shares at the demo price of $118.20, minus the unchanged cost of $5,000.
+  await expect(row).toContainText("+$6,820.00");
+
+  await page.getByRole("button", { name: "Record sale of NVDA" }).click();
+  await fillTrade(page, {
+    type: "sell",
+    symbol: "NVDA",
+    date: "2026-01-15",
+    shares: 40,
+    price: 60,
+  });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await openView(page, "Activity");
+  await page.getByRole("button", { name: "Delete split transaction" }).click();
+  const blocked = page.getByRole("alertdialog", { name: "This split cannot be deleted yet" });
+  await expect(blocked).toContainText("The sale of 40 shares of NVDA dated Jan 15");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Delete sell transaction" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Delete split transaction" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("10-for-1 stock split");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(ledgerRows(page)).toHaveText([/Buy.*10 shares/]);
+});
+
 test("a sale can be recorded from a holding", async ({ page }) => {
   await importLedger(page, [
     trade(1, "buy", "2026-01-10", 10, 100),
