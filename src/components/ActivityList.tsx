@@ -24,7 +24,9 @@ export function ActivityList({
             </span>
             <span>
               <strong>
-                {transaction.type[0].toUpperCase() + transaction.type.slice(1)}{" "}
+                {transaction.type === "split"
+                  ? "Stock split"
+                  : transaction.type[0].toUpperCase() + transaction.type.slice(1)}{" "}
                 {transaction.symbol && `- ${transaction.symbol}`}
               </strong>
               <small>{dateLabel(transaction.date)}</small>

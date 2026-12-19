@@ -4,6 +4,7 @@ import {
   money,
   moneyOrUnavailable,
   names,
+  shareCount,
   signedMoneyOrUnavailable,
 } from "../format";
 import { calculateAllocation } from "../insights";
@@ -60,7 +61,7 @@ export function PortfolioView({
                 <td>
                   <strong>{holding.symbol}</strong>
                 </td>
-                <td>{holding.shares.toLocaleString()}</td>
+                <td>{shareCount(holding.shares)}</td>
                 <td>
                   {moneyOrUnavailable(holding.marketValue)}
                   <small>{priceLabel(priceSnapshots[holding.symbol])}</small>

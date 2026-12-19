@@ -139,7 +139,7 @@ test("a stock split is saved and imported", async ({ page }) => {
   await dialog.getByLabel("New shares").fill("10");
   await dialog.getByRole("button", { name: "Save transaction" }).click();
   await expect(dialog).toHaveCount(0);
-  const rows = [/Split.*NVDA.*10-for-1/, /Buy.*10 shares/];
+  const rows = [/Stock split.*NVDA.*10-for-1/, /Buy.*10 shares/];
   await page.reload();
   await openView(page, "Portfolio");
   await expect(page.getByRole("cell", { name: "100", exact: true })).toBeVisible();
