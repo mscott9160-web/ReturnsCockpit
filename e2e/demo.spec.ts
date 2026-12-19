@@ -335,7 +335,8 @@ test("split entry asks for the right date and warns when nothing would change", 
   await expect(dialog).toContainText("You have no NVDA shares recorded before Jun 10, 2023");
   await date.fill("2024-06-10");
   await expect(dialog).toContainText("become 6.666667 shares at $900.00");
-  await expect(dialog).toContainText("record that as a sale after saving");
+  await expect(dialog).toContainText("Your brokerage may show only 6 shares if it paid cash");
+  await expect(dialog).not.toContainText("matches the share count");
   await dialog.getByRole("button", { name: "Save transaction" }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -351,6 +352,20 @@ test("split entry asks for the right date and warns when nothing would change", 
     price: 900,
   });
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a refused save shows its reason, even in a short window", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add transaction" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add transaction" });
+  await dialog.getByLabel("Type").selectOption("split");
+  await dialog.getByLabel("Ticker").fill("NVDA");
+  await dialog.getByLabel("New shares").fill("10");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await dialog.getByRole("button", { name: "Save transaction" }).click();
+    await expect(dialog.getByText("Choose a transaction date.")).toBeInViewport({ ratio: 1 });
+  }
 });
 
 test("a sale can be recorded from a holding", async ({ page }) => {

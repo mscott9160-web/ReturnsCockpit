@@ -3,6 +3,7 @@ import type { FormEvent, RefObject } from "react";
 import { dateLabel, money, shareCount } from "../format";
 import {
   calculateHoldings,
+  largestSplit,
   previewSplit,
   sellableShares,
   supportedTickers,
@@ -72,23 +73,33 @@ export function TransactionDialog({
     else tickerHint = `You hold: ${heldTickers.join(", ")}.`;
   }
   let splitResult = "";
+  let splitChangesHolding = false;
   if (isSplit && Number(newShares) > 0 && Number(oldShares) > 0) {
     const shares = Number(newShares);
     const amount = Number(oldShares);
     const draft = { type, symbol: ticker, date, shares, amount, price: 0, fees: 0 };
-    const preview = date ? previewSplit(transactions, draft) : null;
+    // While a year is being typed, the browser reports dates such as 0202-06-10.
+    const hasDate = date >= "1900";
+    const preview = hasDate ? previewSplit(transactions, draft) : null;
+    const isUsable = Math.max(shares / amount, amount / shares) <= largestSplit;
     if (shares === amount) splitResult = "These numbers are the same, so nothing would change.";
-    else if (preview) {
+    else if (preview && isUsable) {
+      splitChangesHolding = true;
       const after = shareCount(preview.after.shares);
+      const whole = Math.floor(Number(preview.after.shares.toFixed(6)));
+      const hasPartShare = whole !== Number(preview.after.shares.toFixed(6));
       splitResult =
         `On that date, ${shareCount(preview.before.shares)} shares at an average cost of ` +
         `${money(preview.before.averageCost)} become ${after} shares at ` +
-        `${money(preview.after.averageCost)}. Your total cost stays the same. Check that ${after} ` +
-        "matches the share count your brokerage showed right after the split. If it does not, do not save.";
-      if (!Number.isInteger(Number(preview.after.shares.toFixed(6))))
-        splitResult +=
-          " If your brokerage paid cash for the part share, record that as a sale after saving.";
-    } else if (ticker && date)
+        `${money(preview.after.averageCost)}. Your total cost stays the same. ` +
+        (hasPartShare
+          ? `Your brokerage may show ${whole ? `only ${shareCount(whole)}` : "no"} ` +
+            `${whole === 1 ? "share" : "shares"} if it paid cash for the part share. If so, save ` +
+            "this split, then record the part share as a sale. If the whole shares do not match, " +
+            "do not save."
+          : `Check that ${after} matches the share count your brokerage showed right after the ` +
+            "split. If it does not, do not save.");
+    } else if (ticker && hasDate && isUsable)
       splitResult =
         `You have no ${ticker} shares recorded before ${dateLabel(date)}, so this split would ` +
         "change nothing. Check the ticker and date, or record your earlier buy first.";
@@ -218,7 +229,7 @@ export function TransactionDialog({
               <p className="split-result" aria-live="polite">
                 {splitResult}
               </p>
-              {!anyTicker && (
+              {!anyTicker && splitChangesHolding && (
                 <p className="muted">
                   Demo prices are made up and do not change after a split, so this holding&apos;s
                   value and gain will look wrong after you save.

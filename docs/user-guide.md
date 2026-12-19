@@ -31,7 +31,7 @@ The app does not find splits for you. Until you record one, the holding shows a 
 
 - Use the first day the stock traded at its new price, often called the effective date or ex-date.
 - Enter the ratio, not the number of shares you own or received. For a 10-for-1 split, enter 10 and 1. For a 1-for-10 reverse split, enter 1 and 10.
-- Before you save, compare the share count shown with your brokerage's. If the app says the split would change nothing, check the ticker and date.
+- Before you save, compare the share count shown with your brokerage's. If your brokerage paid cash for part of a share, it shows only the whole shares. If the app says the split would change nothing, check the ticker and date.
 - Your share count and average cost change. Your total cost and returns do not.
 - The split applies before any trades you recorded for the same day.
 - Enter your trades as they happened at the time. Some brokerages rewrite old trades with the new share counts. If yours did, do not record the split, or it will be counted twice.

@@ -327,3 +327,46 @@ test("the preview ignores other tickers", () => {
   assert.equal(previewSplit(ledger, split(0, "2024-06-10", 10, 1))?.before.shares, 10);
   assert.equal(previewSplit(ledger, split(0, "2024-06-10", 10, 1, "MSFT")), null);
 });
+
+test("the rounding allowance stays small and resets when a position is closed", () => {
+  const ten = [trade(1, "buy", "2024-01-02", 10, 500)];
+  assert.equal(validateTransaction(trade(2, "sell", "2024-02-01", 10.0005, 500), ten).length, 1);
+  assert.deepEqual(validateTransaction(split(2, "2024-02-01", 10000, 1), ten), []);
+
+  const huge = [
+    trade(1, "buy", "2024-01-02", 1, 500),
+    split(2, "2024-02-01", 10000, 1),
+    split(3, "2024-03-01", 10000, 1),
+  ];
+  const close = trade(4, "sell", "2024-04-01", 1e8, 1);
+  const over = trade(5, "sell", "2024-04-01", 1e8 + 0.01, 1);
+  assert.deepEqual(validateTransaction(close, huge), []);
+  assert.equal(validateTransaction(over, huge).length, 1);
+
+  const reopened = [...huge, close, trade(5, "buy", "2024-05-01", 50, 10)];
+  const sell = (shares: number) => trade(6, "sell", "2024-06-01", shares, 10);
+  assert.equal(validateTransaction(sell(50.0005), reopened).length, 1);
+  assert.ok(calculateHoldings([...reopened, sell(49.9995)])[0].shares > 0);
+});
+
+test("an accepted sale is never flagged as oversold", () => {
+  for (const held of [1, 10, 25, 37, 100]) {
+    const ledger = [trade(1, "buy", "2024-01-02", held, 500)];
+    const sale = trade(2, "sell", "2024-02-01", held + 0.000001, 500);
+    const accepted = validateTransaction(sale, ledger).length === 0;
+    assert.equal(accepted, findOversoldSales([...ledger, sale]).length === 0);
+  }
+});
+
+test("today is the local date, not the UTC date", () => {
+  const original = process.env.TZ;
+  try {
+    process.env.TZ = "America/Los_Angeles";
+    assert.equal(today(new Date("2026-12-20T02:00:00Z")), "2026-12-19");
+    process.env.TZ = "Asia/Tokyo";
+    assert.equal(today(new Date("2026-12-19T22:00:00Z")), "2026-12-20");
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+});

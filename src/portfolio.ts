@@ -135,6 +135,10 @@ export function sortByDate<T extends { date: string; type: TransactionType }>(it
 
 // Share counts are entered and shown to six decimals, so they can be off by this much.
 const shareTolerance = 0.000001;
+// Keeps very large splits from hiding a real number of shares.
+const largestTolerance = 0.001;
+// The extra part covers differences between numbers stored inexactly.
+const isWithin = (difference: number, tolerance: number) => difference <= tolerance * 1.001;
 
 // A holding of one ticker. The tolerance grows with each split, because a split also multiplies
 // the rounding in the share counts entered before it.
@@ -149,13 +153,13 @@ function positionAfter(
   if (transaction.type === "buy") return { shares: shares + transaction.shares, tolerance };
   if (transaction.type === "sell") {
     const left = shares - transaction.shares;
-    return { shares: Math.abs(left) <= tolerance ? 0 : left, tolerance };
+    return isWithin(Math.abs(left), tolerance) ? noPosition : { shares: left, tolerance };
   }
   if (transaction.type !== "split") return { shares, tolerance };
   const ratio = transaction.shares / transaction.amount;
   return {
     shares: (shares * transaction.shares) / transaction.amount,
-    tolerance: Math.max(tolerance * ratio, shareTolerance),
+    tolerance: Math.min(Math.max(tolerance * ratio, shareTolerance), largestTolerance),
   };
 }
 
@@ -236,7 +240,7 @@ function isRealDate(date: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date);
 }
 
-const largestSplit = 10000;
+export const largestSplit = 10000;
 
 function validateSplit(draft: TransactionDraft, existingTransactions: Transaction[]): string[] {
   const { shares, amount, symbol, date } = draft;
@@ -324,7 +328,7 @@ export function validateTransaction(
   if (draft.type === "sell" && !dateError) {
     const { symbol, date } = draft;
     const limit = exactSellable(existingTransactions, symbol, date);
-    if (draft.shares > limit.shares + limit.tolerance)
+    if (!isWithin(draft.shares - limit.shares, limit.tolerance))
       errors.push(
         `You can only sell up to ${sellableShares(existingTransactions, symbol, date)} shares of ${draft.symbol} on ${draft.date}. ` +
           "Shares bought after that date, or needed for later sales, are not counted. " +
