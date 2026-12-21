@@ -14,7 +14,7 @@ export function ActivityView({
   importStatus: { type: "error" | "success"; message: string } | null;
   onExport: () => void;
   onImportFile: (event: ChangeEvent<HTMLInputElement>) => void;
-  onDelete: (transaction: Transaction) => void;
+  onDelete: (transaction: Transaction, button: HTMLButtonElement) => void;
 }) {
   const importInputRef = useRef<HTMLInputElement>(null);
   return (

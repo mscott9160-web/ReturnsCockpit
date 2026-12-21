@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { deleteAccount } from "../auth";
 import { FormErrors } from "./FormErrors";
+import { useDialog } from "./useDialog";
 
 export function DeleteAccountDialog({
   onDeleted,
@@ -13,21 +14,9 @@ export function DeleteAccountDialog({
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const trigger = document.activeElement;
-    cancelRef.current?.focus();
-    return () => {
-      if (trigger instanceof HTMLElement) trigger.focus();
-    };
-  }, []);
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [busy, onClose]);
+  useDialog({ dialogRef, initialRef: cancelRef, busy, onClose });
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -42,6 +31,7 @@ export function DeleteAccountDialog({
   return (
     <div className="modal-backdrop" role="presentation">
       <section
+        ref={dialogRef}
         className="modal"
         role="alertdialog"
         aria-modal="true"

@@ -21,7 +21,7 @@ export type Transaction = {
   fees: number;
 };
 
-import { dateLabel } from "./format.ts";
+import { dateLabel, money } from "./format.ts";
 import { demoPrices, tickerPattern } from "./marketData.ts";
 import type { PriceSnapshotMap } from "./marketData.ts";
 
@@ -276,6 +276,21 @@ function validateSplit(draft: TransactionDraft, existingTransactions: Transactio
 }
 
 export const splitLabel = ({ shares, amount }: TransactionDraft) => `${shares}-for-${amount}`;
+
+export const transactionKind = (type: TransactionType) =>
+  type === "split" ? "Stock split" : type[0].toUpperCase() + type.slice(1);
+
+export const transactionSize = (transaction: Transaction) =>
+  transaction.type === "buy" || transaction.type === "sell"
+    ? `${transaction.shares} shares`
+    : transaction.type === "split"
+      ? splitLabel(transaction)
+      : money(transaction.amount);
+
+// One line naming a transaction, such as "Buy AAPL, 10 shares, Mar 4, 2025".
+export const transactionSummary = (transaction: Transaction) =>
+  `${transactionKind(transaction.type)}${transaction.symbol ? ` ${transaction.symbol}` : ""}, ` +
+  `${transactionSize(transaction)}, ${dateLabel(transaction.date)}`;
 
 // The holding just before and after a split, or null if there is nothing to show.
 export function previewSplit(

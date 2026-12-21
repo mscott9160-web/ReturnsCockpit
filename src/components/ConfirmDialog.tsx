@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
-import type { ReactNode } from "react";
+import { useRef } from "react";
+import type { ReactNode, RefObject } from "react";
 import { FormErrors } from "./FormErrors";
+import { useDialog } from "./useDialog";
 
 export function ConfirmDialog({
   title,
@@ -10,6 +11,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   children,
+  fallbackFocusRef,
 }: {
   title: string;
   confirmLabel: string;
@@ -18,25 +20,21 @@ export function ConfirmDialog({
   onConfirm?: () => void; // Omit when the action is not allowed, to show only a Close button.
   onCancel: () => void;
   children: ReactNode;
+  fallbackFocusRef?: RefObject<HTMLElement | null>; // Used if focus was not on the opener.
 }) {
+  const dialogRef = useRef<HTMLElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const trigger = document.activeElement;
-    cancelRef.current?.focus();
-    return () => {
-      if (trigger instanceof HTMLElement) trigger.focus();
-    };
-  }, []);
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onCancel();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [busy, onCancel]);
+  useDialog({
+    dialogRef,
+    initialRef: cancelRef,
+    fallbackRef: fallbackFocusRef,
+    busy,
+    onClose: onCancel,
+  });
   return (
     <div className="modal-backdrop" role="presentation">
       <section
+        ref={dialogRef}
         className="modal"
         role="alertdialog"
         aria-modal="true"

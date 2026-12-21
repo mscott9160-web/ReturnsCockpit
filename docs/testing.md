@@ -3,7 +3,7 @@
 | Command                     | Covers                                                                                   |
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `npm test`                  | Calculations, validation, imports, price handling, and data-saving failures              |
-| `npm run test:e2e`          | The demo in a browser, at desktop and phone size                                         |
+| `npm run test:e2e`          | The demo in a browser, at desktop and phone size, including contrast, text size, and keys |
 | `npm run test:e2e:supabase` | Sign-in, saving, large ledgers, account deletion, and access between users. Needs Docker |
 | `npm run test:volume`       | Many users at once. Needs Docker. Not part of CI                                         |
 

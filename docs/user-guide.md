@@ -24,6 +24,7 @@ Without an account, the site is a demo. Its prices are made up and labeled **Dem
 - You cannot sell more shares than you held on that date.
 - To correct a transaction, delete it on the **Activity** page and add it again.
 - A buy or split cannot be deleted while a later sale needs its shares. Note the sale's details, delete it, correct the buy or split, then add the sale again.
+- To close a form without saving, choose **Close** or **Cancel**, or press Escape. Clicking outside a form does not close it, so a stray click does not lose what you typed. Escape does discard it.
 
 ### Stock splits
 
@@ -64,6 +65,8 @@ These figures are not tax figures. Your brokerage may use another method, such a
 **Export JSON** on the Activity page downloads your transactions. Your watchlist is not included. **Import JSON** replaces your whole ledger with the file, so export first if you want to keep a copy. If a row has an unknown type, an impossible date, or a sale of more shares than you held, the whole file is refused and the message says which row.
 
 ## Questions
+
+**Where is this guide in the app?** Choose **Help** at the top of any page, or under the sign-in form. It opens in a new tab.
 
 **Why does it say "Quote limit reached"?** Prices are shared between everyone using the app. Wait a minute and refresh. Tickers without a price are updated first.
 

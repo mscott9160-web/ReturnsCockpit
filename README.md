@@ -36,6 +36,7 @@ The workspace includes Overview, Portfolio, Watchlist, and Activity navigation. 
 - **Large ledgers:** the Activity page takes about two seconds to open with 10,000 transactions.
 - **Monitoring:** crash reports go to Sentry once it is configured; see Hosting. Errors that do not stop the app, such as a failed save, are shown to the user but not reported. Stack traces point to minified code until source maps are uploaded.
 - **Missing prices:** a holding without a price is shown as unavailable and left out of totals.
+- **Accessibility:** text is checked for contrast and a 12px minimum in the demo views and the add form. The colored ticker badges, the sign-in screen, and the signed-in pages are not checked automatically. Pressing Escape in the add form discards what was typed. Nobody has used the app with a screen reader yet.
 - **Older sales without enough shares:** sales are checked against the shares held on the sale date, and a buy that a later sale needs cannot be deleted. Ledgers saved before these checks existed show a warning that lists the sales to fix. Until then their returns can mislead, and an export of one is rejected on import.
 
 ## Account emails

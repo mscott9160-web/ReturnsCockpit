@@ -7,12 +7,14 @@
   -webkit-font-smoothing: antialiased;
   --navy: #102a35;
   --ink: #182b35;
-  --muted: #7d8d91;
+  --muted: #56676b;
   --line: #e4ebe8;
   --paper: #ffffff;
   --teal: #72b7a3;
-  --teal-dark: #3d8b79;
+  --teal-dark: #357665;
   --coral: #e87c62;
+  --coral-strong: #c0533c;
+  --field-border: #7d8d91;
   --gold: #e4b56b;
   --shadow: 0 14px 35px rgba(32, 62, 66, 0.06);
 }
