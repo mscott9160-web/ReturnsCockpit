@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, RefObject } from "react";
 import type { Transaction } from "../portfolio";
 import { ActivityList } from "./ActivityList";
 
@@ -9,12 +9,14 @@ export function ActivityView({
   onExport,
   onImportFile,
   onDelete,
+  importButtonRef,
 }: {
   transactions: Transaction[];
   importStatus: { type: "error" | "success"; message: string } | null;
   onExport: () => void;
   onImportFile: (event: ChangeEvent<HTMLInputElement>) => void;
-  onDelete: (transaction: Transaction) => void;
+  onDelete: (transaction: Transaction, button: HTMLButtonElement) => void;
+  importButtonRef: RefObject<HTMLButtonElement | null>;
 }) {
   const importInputRef = useRef<HTMLInputElement>(null);
   return (
@@ -31,6 +33,7 @@ export function ActivityView({
           Export JSON
         </button>
         <button
+          ref={importButtonRef}
           className="secondary-button"
           type="button"
           onClick={() => importInputRef.current?.click()}

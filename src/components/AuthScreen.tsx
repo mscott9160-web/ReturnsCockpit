@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { minPasswordLength, requestPasswordReset, signInWithEmail, signUpWithEmail } from "../auth";
 import { Brand } from "./Brand";
+import { HelpLink } from "./HelpLink";
 
 type Mode = "sign-in" | "sign-up" | "reset";
 const text: Record<Mode, { title: string; copy: string; submit: string }> = {
@@ -139,6 +140,9 @@ export function AuthScreen({ initialStatus }: { initialStatus: AuthStatus | null
             </button>
           )}
         </form>
+        <p className="auth-help">
+          <HelpLink />
+        </p>
       </section>
     </main>
   );

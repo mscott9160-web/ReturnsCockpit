@@ -8,6 +8,7 @@ import {
   parseTransactions,
   serializeTransactions,
   sortByDate,
+  transactionSummary,
   validateTransaction,
 } from "./portfolio.ts";
 import type { Transaction } from "./portfolio.ts";
@@ -338,5 +339,24 @@ test("rejects an invalid ledger without partially accepting it", () => {
   assert.throws(
     () => parseTransactions(JSON.stringify({ version: 1, transactions: [] })),
     /non-empty transactions array/,
+  );
+});
+
+test("each transaction has a summary that tells it apart from the others", () => {
+  assert.equal(
+    transactionSummary(transaction({ date: "2025-03-04", shares: 10 })),
+    "Buy AAPL, 10 shares, Mar 4, 2025",
+  );
+  assert.equal(
+    transactionSummary(
+      transaction({ type: "deposit", symbol: "", date: "2025-01-02", amount: 1000 }),
+    ),
+    "Deposit, $1,000.00, Jan 2, 2025",
+  );
+  assert.equal(
+    transactionSummary(
+      transaction({ type: "split", date: "2024-06-10", shares: 4, amount: 1, price: 0 }),
+    ),
+    "Stock split AAPL, 4-for-1, Jun 10, 2024",
   );
 });

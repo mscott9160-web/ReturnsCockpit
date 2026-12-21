@@ -28,7 +28,10 @@ test("a ledger of more than 1,000 transactions is kept whole", async ({ page }) 
   const newest = `/rest/v1/transactions?select=id&transaction_date=eq.${day(size - 1)}`;
   expect((await request(token, "GET", newest)).data).toHaveLength(2);
   await openView(page, "Activity");
-  await page.getByRole("button", { name: "Delete sell transaction" }).first().click();
+  await page
+    .getByRole("button", { name: /^Delete Sell / })
+    .first()
+    .click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("2499 transactions", { exact: true })).toBeVisible();
   expect((await request(token, "GET", newest)).data).toHaveLength(1);

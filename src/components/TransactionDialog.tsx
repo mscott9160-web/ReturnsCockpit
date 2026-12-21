@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { FormEvent, RefObject } from "react";
 import { dateLabel, money, shareCount } from "../format";
 import {
@@ -12,6 +12,7 @@ import {
 import type { Transaction, TransactionType } from "../portfolio";
 import { FormErrors } from "./FormErrors";
 import { TickerInput } from "./TickerInput";
+import { useDialog } from "./useDialog";
 
 export type TransactionStart = { type: TransactionType; symbol: string };
 
@@ -41,15 +42,15 @@ export function TransactionDialog({
   const [oldShares, setOldShares] = useState("1");
   const typeRef = useRef<HTMLSelectElement>(null);
   const sharesRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   const startsFilledIn = start.symbol !== "";
-  useEffect(() => {
-    const opener = document.activeElement;
-    (startsFilledIn ? sharesRef : typeRef).current?.focus();
-    return () => {
-      if (opener instanceof HTMLButtonElement && opener.isConnected) opener.focus();
-      else fallbackFocusRef.current?.focus();
-    };
-  }, [startsFilledIn, fallbackFocusRef]);
+  useDialog({
+    dialogRef,
+    initialRef: startsFilledIn ? sharesRef : typeRef,
+    fallbackRef: fallbackFocusRef,
+    busy,
+    onClose,
+  });
 
   const isSplit = type === "split";
   // Splits are often recorded days later, so today would be a wrong guess that is easy to miss.
@@ -105,23 +106,10 @@ export function TransactionDialog({
         "change nothing. Check the ticker and date, or record your earlier buy first.";
   }
   if (isSplit) tickerHint = heldTickers.length ? `You hold: ${heldTickers.join(", ")}.` : "";
-  useEffect(() => {
-    if (busy) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [busy, onClose]);
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.currentTarget === event.target && !busy) onClose();
-      }}
-    >
+    <div className="modal-backdrop" role="presentation">
       <section
+        ref={dialogRef}
         className="modal"
         role="dialog"
         aria-modal="true"

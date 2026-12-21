@@ -27,7 +27,7 @@ export function OverviewView({
   priceSnapshots: PriceSnapshotMap;
   onRecordSale: (symbol: string) => void;
   transactions: Transaction[];
-  onDelete: (transaction: Transaction) => void;
+  onDelete: (transaction: Transaction, button: HTMLButtonElement) => void;
 }) {
   const allocation = calculateAllocation(summary.holdings);
   const insights = buildInsights(summary.holdings, {
@@ -144,6 +144,7 @@ export function OverviewView({
                   <td>
                     <span
                       className="stock-dot"
+                      aria-hidden="true"
                       style={{ background: colors[holding.symbol] || "#7fc2ae" }}
                     >
                       {holding.symbol.slice(0, 1)}

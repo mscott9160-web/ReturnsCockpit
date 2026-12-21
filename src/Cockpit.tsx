@@ -6,6 +6,7 @@ import { ActivityView } from "./components/ActivityView";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Brand } from "./components/Brand";
 import { DeleteAccountDialog } from "./components/DeleteAccountDialog";
+import { HelpLink } from "./components/HelpLink";
 import { LedgerWarning } from "./components/LedgerWarning";
 import { OverviewView } from "./components/OverviewView";
 import { PortfolioView } from "./components/PortfolioView";
@@ -23,6 +24,7 @@ import {
   serializeTransactions,
   sortByDate,
   splitLabel,
+  transactionSummary,
   validateTransaction,
 } from "./portfolio";
 import type { Transaction, TransactionType } from "./portfolio";
@@ -63,6 +65,7 @@ export function Cockpit({
   const [transactionStart, setTransactionStart] = useState<TransactionStart | null>(null);
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
   const addTransactionButtonRef = useRef<HTMLButtonElement>(null);
+  const importButtonRef = useRef<HTMLButtonElement>(null);
   const [pendingImport, setPendingImport] = useState<Transaction[] | null>(null);
   const [activeNav, setActiveNav] = useState("Overview");
   const [errors, setErrors] = useState<string[]>([]);
@@ -90,10 +93,28 @@ export function Cockpit({
     setPendingImport(null);
     setErrors([]);
   };
-  const requestDelete = (transaction: Transaction) => {
+  // The delete button that opened the confirmation, and where focus goes once its row is gone.
+  const deleteButtonRef = useRef<HTMLButtonElement | null>(null);
+  const focusAfterDelete = useRef<{ list: Element | null; index: number } | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState("");
+  const requestDelete = (transaction: Transaction, button: HTMLButtonElement) => {
     setErrors([]);
+    setDeleteNotice("");
+    deleteButtonRef.current = button;
     setTransactionToDelete(transaction);
   };
+  useEffect(() => {
+    const target = focusAfterDelete.current;
+    if (!target) return;
+    focusAfterDelete.current = null;
+    // The row that moved into the deleted row's place, else the new last row, else Add.
+    const buttons = target.list?.isConnected
+      ? [...target.list.querySelectorAll<HTMLButtonElement>(".delete-button")]
+      : [];
+    (
+      buttons[Math.min(target.index, buttons.length - 1)] ?? addTransactionButtonRef.current
+    )?.focus();
+  }, [transactions]);
   useEffect(() => {
     if (!userId) return;
     let active = true;
@@ -250,6 +271,11 @@ export function Cockpit({
         return;
       }
     }
+    const button = deleteButtonRef.current;
+    const list = button?.closest(".activity-list") ?? null;
+    const index = list && button ? [...list.querySelectorAll(".delete-button")].indexOf(button) : 0;
+    focusAfterDelete.current = { list, index: Math.max(index, 0) };
+    setDeleteNotice(`Deleted ${transactionSummary(transactionToDelete)}.`);
     setTransactions((current) => current.filter((transaction) => transaction.id !== id));
     closeConfirmDialog();
   };
@@ -355,12 +381,14 @@ export function Cockpit({
             folio<span>/</span>recap
           </div>
           <div className="breadcrumb">
-            Workspace <span>/</span> {activeNav}
+            Workspace <span aria-hidden="true">/</span> {activeNav}
           </div>
           <div className="top-actions">
             <span className="workspace-status">
               {session ? "Signed in workspace" : "Local demo workspace"}
             </span>
+            <span className="status-short">{session ? "Signed in" : "Demo"}</span>
+            <HelpLink />
             {session && (
               <>
                 <span className="account-email">{session.user.email}</span>
@@ -378,6 +406,9 @@ export function Cockpit({
             </span>
           </div>
         </header>
+        <p className="visually-hidden" role="status">
+          {deleteNotice}
+        </p>
         {(dataError || quotesError) && (
           <p className="auth-inline-error" role="alert">
             {dataError || quotesError}
@@ -460,6 +491,7 @@ export function Cockpit({
               onExport={exportLedger}
               onImportFile={selectImport}
               onDelete={requestDelete}
+              importButtonRef={importButtonRef}
             />
           )}
           {session && (
@@ -500,6 +532,7 @@ export function Cockpit({
           busy={false}
           errors={[]}
           onCancel={closeConfirmDialog}
+          fallbackFocusRef={deleteButtonRef}
         >
           The sale of {dependentSale.shares} shares of {dependentSale.symbol} dated{" "}
           {dateLabel(dependentSale.date)} needs shares from this {transactionToDelete.type} dated{" "}
@@ -517,6 +550,7 @@ export function Cockpit({
           errors={errors}
           onConfirm={removeTransaction}
           onCancel={closeConfirmDialog}
+          fallbackFocusRef={deleteButtonRef}
         >
           Delete the {transactionToDelete.type} transaction
           {transactionToDelete.symbol && ` for ${transactionToDelete.symbol}`} dated{" "}
@@ -537,6 +571,7 @@ export function Cockpit({
           errors={errors}
           onConfirm={confirmImport}
           onCancel={closeConfirmDialog}
+          fallbackFocusRef={importButtonRef}
         >
           The transactions in your ledger now ({transactions.length}) will be replaced by those in
           this file ({pendingImport.length}). Export first if you want to keep a copy. This cannot

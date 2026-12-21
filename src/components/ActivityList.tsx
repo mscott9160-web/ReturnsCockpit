@@ -1,5 +1,5 @@
-import { dateLabel, money } from "../format";
-import { splitLabel } from "../portfolio";
+import { dateLabel } from "../format";
+import { transactionKind, transactionSize, transactionSummary } from "../portfolio";
 import type { Transaction } from "../portfolio";
 
 // Newest first. Pass a limit to show only the latest entries.
@@ -10,7 +10,7 @@ export function ActivityList({
 }: {
   transactions: Transaction[];
   limit?: number;
-  onDelete: (transaction: Transaction) => void;
+  onDelete: (transaction: Transaction, button: HTMLButtonElement) => void;
 }) {
   return (
     <div className="activity-list">
@@ -19,32 +19,24 @@ export function ActivityList({
         .slice(0, limit)
         .map((transaction) => (
           <div className="activity-row" key={transaction.id}>
-            <span className="activity-icon">
+            <span className="activity-icon" aria-hidden="true">
               {{ buy: "+", sell: "-", split: ":" }[transaction.type as string] ?? "$"}
             </span>
             <span>
               <strong>
-                {transaction.type === "split"
-                  ? "Stock split"
-                  : transaction.type[0].toUpperCase() + transaction.type.slice(1)}{" "}
+                {transactionKind(transaction.type)}{" "}
                 {transaction.symbol && `- ${transaction.symbol}`}
               </strong>
               <small>{dateLabel(transaction.date)}</small>
             </span>
-            <strong>
-              {transaction.type === "buy" || transaction.type === "sell"
-                ? `${transaction.shares} shares`
-                : transaction.type === "split"
-                  ? splitLabel(transaction)
-                  : money(transaction.amount)}
-            </strong>
+            <strong>{transactionSize(transaction)}</strong>
             <button
               className="delete-button"
               type="button"
-              onClick={() => onDelete(transaction)}
-              aria-label={`Delete ${transaction.type} transaction`}
+              onClick={(event) => onDelete(transaction, event.currentTarget)}
+              aria-label={`Delete ${transactionSummary(transaction)}`}
             >
-              x
+              <span aria-hidden="true">x</span>
             </button>
           </div>
         ))}
