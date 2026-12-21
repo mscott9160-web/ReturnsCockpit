@@ -42,7 +42,11 @@ export function WatchlistView({
       <div className="activity-list">
         {watchlist.map((symbol) => (
           <div className="activity-row" key={symbol}>
-            <span className="stock-dot" style={{ background: colors[symbol] || "#7fc2ae" }}>
+            <span
+              className="stock-dot"
+              aria-hidden="true"
+              style={{ background: colors[symbol] || "#7fc2ae" }}
+            >
               {symbol.slice(0, 1)}
             </span>
             <span>

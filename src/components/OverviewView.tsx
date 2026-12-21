@@ -144,6 +144,7 @@ export function OverviewView({
                   <td>
                     <span
                       className="stock-dot"
+                      aria-hidden="true"
                       style={{ background: colors[holding.symbol] || "#7fc2ae" }}
                     >
                       {holding.symbol.slice(0, 1)}

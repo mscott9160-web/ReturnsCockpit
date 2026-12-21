@@ -477,7 +477,9 @@ test("each delete button names its row, and focus moves on after a delete", asyn
 
   await page.getByRole("button", { name: "Delete Buy MSFT, 5 shares, Jan 11, 2026" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Transaction deleted." })).toHaveCount(1);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Deleted Buy MSFT, 5 shares, Jan 11, 2026." }),
+  ).toHaveCount(1);
   await expect(
     page.getByRole("button", { name: "Delete Buy MSFT, 10 shares, Jan 10, 2026" }),
   ).toBeFocused();
@@ -516,7 +518,7 @@ test("all text is readable: strong enough contrast and at least 12px", async ({ 
             hasText &&
             box.width > 1 &&
             box.height > 1 &&
-            !element.closest("[aria-hidden='true'], .stock-dot, .avatar, option") &&
+            !element.closest("[aria-hidden='true'], option") &&
             getComputedStyle(element).visibility === "visible"
           );
         })
@@ -552,4 +554,30 @@ test("phones still say this is the demo, and Help opens the user guide", async (
   await expect(help).toBeVisible();
   await expect(help).toHaveAttribute("target", "_blank");
   await expect(help).toHaveAttribute("href", /docs\/user-guide\.md$/);
+});
+
+test("the delete confirmation keeps focus inside and returns it on Escape", async ({ page }) => {
+  await importLedger(page, [trade(1, "buy", "2026-01-10", 10, 100)]);
+  await openView(page, "Activity");
+  const deleteBuy = page.getByRole("button", { name: /^Delete Buy / });
+  await deleteBuy.click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete transaction?" });
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  for (let step = 0; step < 5; step++) {
+    await page.keyboard.press("Tab");
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  }
+  await page.mouse.click(4, 4);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(deleteBuy).toBeFocused();
+});
+
+test("animations stop when the device asks for less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const duration = await page
+    .getByRole("button", { name: "Add transaction" })
+    .evaluate((element) => getComputedStyle(element).transitionDuration);
+  expect(duration.split(", ").every((value) => value === "0s")).toBe(true);
 });

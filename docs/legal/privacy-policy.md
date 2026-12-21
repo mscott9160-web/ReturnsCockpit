@@ -33,6 +33,8 @@ We use this information to sign you in, save your ledger and watchlist, show you
 - **[Email service]** sends confirmation and password reset emails.
 - **Sentry** receives a report when the app stops with an error: the kind of error, where in the code it happened, the page address without anything after `?` or `#`, and the browser and operating system. Before sending, the app removes email addresses, numbers, ticker-like words, and identifiers from the error text. Reports do not include your name, email, transactions, or what you clicked. [Lawyer: Sentry may still see the IP address the report comes from. Confirm the wording once its IP setting is chosen.]
 
+**Help** opens the user guide on GitHub, a separate site with its own privacy policy. The app sends it nothing about you; GitHub sees your visit as it would any other.
+
 We may also disclose information when the law requires it. [Lawyer: add business transfers and international transfers if they apply.]
 
 ## Browser storage

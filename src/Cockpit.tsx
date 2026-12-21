@@ -24,6 +24,7 @@ import {
   serializeTransactions,
   sortByDate,
   splitLabel,
+  transactionSummary,
   validateTransaction,
 } from "./portfolio";
 import type { Transaction, TransactionType } from "./portfolio";
@@ -64,6 +65,7 @@ export function Cockpit({
   const [transactionStart, setTransactionStart] = useState<TransactionStart | null>(null);
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
   const addTransactionButtonRef = useRef<HTMLButtonElement>(null);
+  const importButtonRef = useRef<HTMLButtonElement>(null);
   const [pendingImport, setPendingImport] = useState<Transaction[] | null>(null);
   const [activeNav, setActiveNav] = useState("Overview");
   const [errors, setErrors] = useState<string[]>([]);
@@ -273,7 +275,7 @@ export function Cockpit({
     const list = button?.closest(".activity-list") ?? null;
     const index = list && button ? [...list.querySelectorAll(".delete-button")].indexOf(button) : 0;
     focusAfterDelete.current = { list, index: Math.max(index, 0) };
-    setDeleteNotice("Transaction deleted.");
+    setDeleteNotice(`Deleted ${transactionSummary(transactionToDelete)}.`);
     setTransactions((current) => current.filter((transaction) => transaction.id !== id));
     closeConfirmDialog();
   };
@@ -489,6 +491,7 @@ export function Cockpit({
               onExport={exportLedger}
               onImportFile={selectImport}
               onDelete={requestDelete}
+              importButtonRef={importButtonRef}
             />
           )}
           {session && (
@@ -568,7 +571,7 @@ export function Cockpit({
           errors={errors}
           onConfirm={confirmImport}
           onCancel={closeConfirmDialog}
-          fallbackFocusRef={deleteButtonRef}
+          fallbackFocusRef={importButtonRef}
         >
           The transactions in your ledger now ({transactions.length}) will be replaced by those in
           this file ({pendingImport.length}). Export first if you want to keep a copy. This cannot

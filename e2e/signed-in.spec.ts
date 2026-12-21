@@ -311,3 +311,13 @@ test("signing out leaves nothing for the next user", async ({ page }) => {
   await expect(page.getByText("0 transactions")).toBeVisible();
   await expect(page.getByText("MSFT")).toHaveCount(0);
 });
+
+test("the signed-in header fits a small phone and says it is signed in", async ({ page }) => {
+  const { email } = await createUser();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await signIn(page, email);
+  await expect(page.locator(".status-short")).toHaveText("Signed in");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

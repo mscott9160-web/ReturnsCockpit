@@ -2,9 +2,9 @@ import { useEffect } from "react";
 import type { RefObject } from "react";
 
 const focusable =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-// Shared dialog keyboard rules: focus starts on `initial`, Escape closes unless busy, Tab and
+// Shared dialog keyboard rules: focus starts on `initialRef`, Escape closes unless busy, Tab and
 // Shift+Tab stay inside the dialog, and focus returns to the opener when the dialog closes.
 // Clicking outside does nothing, so typing is never lost by a stray click.
 export function useDialog({
@@ -30,15 +30,23 @@ export function useDialog({
       else fallback?.focus();
     };
   }, [initialRef, fallbackRef]);
+  // Saving disables the buttons, which drops focus to the page. Bring it back when saving ends.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!busy && dialog && !dialog.contains(document.activeElement)) initialRef.current?.focus();
+  }, [busy, dialogRef, initialRef]);
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Escape") {
         if (!busy) onClose();
         return;
       }
       const dialog = dialogRef.current;
       if (event.key !== "Tab" || !dialog) return;
-      const items = [...dialog.querySelectorAll<HTMLElement>(focusable)];
+      const items = [...dialog.querySelectorAll<HTMLElement>(focusable)].filter(
+        (item) => item.getClientRects().length > 0,
+      );
       const active = document.activeElement;
       if (!items.length) event.preventDefault();
       else if (!dialog.contains(active)) {
