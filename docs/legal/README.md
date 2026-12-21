@@ -2,7 +2,7 @@
 
 `privacy-policy.md` and `terms-of-use.md` are drafts. They are not in force, are not shown in the app, and have not been reviewed by a lawyer. Do not publish them until a lawyer approves them and every `[bracketed]` item is filled in.
 
-The descriptions of what the app stores and sends were checked against the code on 2026-12-17. Check them again when changing the database schema, the quote provider, the email service, the host, or adding analytics.
+The descriptions of what the app stores and sends were checked against the code on 2026-12-21. Check them again when changing the database schema, the quote provider, the email service, the host, or adding analytics.
 
 ## Decided
 
